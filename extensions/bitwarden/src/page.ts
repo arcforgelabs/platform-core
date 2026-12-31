@@ -62,7 +62,15 @@ export async function connectPage(target: Target, signal?: AbortSignal): Promise
   const ws = new WebSocket(target.webSocketDebuggerUrl!);
   await new Promise<void>((resolve, reject) => { ws.onopen = () => resolve(); ws.onerror = () => reject(new Error("The tab could not be reached.")); });
   let next = 1; const waiting = new Map<number, (m: any) => void>();
-  ws.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m); } };
+  ws.onmessage = (ev) => {
+    const reply = JSON.parse(String(ev.data));
+    const id = reply?.id;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) return;
+    const complete = waiting.get(id);
+    if (typeof complete !== "function") return;
+    waiting.delete(id);
+    complete(reply);
+  };
   const send = (method: string, params: Record<string, unknown>) => new Promise<any>((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
     const id = next++; const timer = setTimeout(() => { waiting.delete(id); reject(new Error("The tab did not answer.")); }, 15_000);

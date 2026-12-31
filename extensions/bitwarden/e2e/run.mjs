@@ -97,7 +97,12 @@ http.createServer((req, res) => {
     if (!label) { delta = { role: "assistant", content: "ok" }; finish = "stop"; }
     else if (last.role !== "tool") delta = call("tool_search", { query: "bitwarden autofill sign in" });
     else if (prev === "tool_search") delta = call("dispatch_action", { id: (text(last).match(/"id"\s*:\s*"([^"]*bitwarden_autofill)"/) ?? [])[1] ?? "bitwarden_autofill", args: { site: SITE } });
-    else { delta = { role: "assistant", content: "done" }; finish = "stop"; finals.get(label)?.(text(last)); }
+    else {
+      delta = { role: "assistant", content: "done" };
+      finish = "stop";
+      if (label === "allow") finals.get("allow")?.(text(last));
+      else if (label === "deny") finals.get("deny")?.(text(last));
+    }
     const chunk = (choices, extra = {}) => `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: j.model, choices, ...extra })}\n\n`;
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.end(chunk([{ index: 0, delta, finish_reason: null }]) + chunk([{ index: 0, delta: {}, finish_reason: finish }])
