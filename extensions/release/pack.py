@@ -106,6 +106,8 @@ def verify(archive, plugin, commit):
             data = tar.extractfile(member).read()
             require(not re.search(rb"-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[a-zA-Z0-9]{30,}", data),
                     "Credential marker in package")
+            if path != "assets/icon.png":
+                require(b"\x00" not in data and data.decode("utf-8") is not None, "Unexpected binary")
             files[path] = data
     proof = json.loads(files.pop("PROVENANCE.json"))
     directory = f"extensions/{plugin}"
@@ -117,10 +119,12 @@ def verify(archive, plugin, commit):
     require(package["name"] == "@arcforgelabs/" + suffix and manifest["id"] == runtime
             and package["version"] == manifest["version"] and package["repository"]["directory"] == directory
             and package["repository"]["url"] == f"https://github.com/{REPO}.git", "Wrong package identity")
+    require(package["description"].strip() and package["description"] == manifest["description"],
+            "Use the same description in both manifests")
     version(package["version"])
     entries = package["openclaw"]["extensions"]
     require(entries and all(e.removeprefix("./") in files for e in entries), "Missing entry point")
-    require(files["assets/icon.png"] == (ROOT / "extensions/local-browser/assets/icon.png").read_bytes(),
+    require(digest(files["assets/icon.png"]) == "1facdd69e26ae23f829875d14461cfbf55faac30ad3f3cf8f35ca6ea8bf0675f",
             "Wrong plugin icon")
     return package["name"], runtime, package["version"]
 

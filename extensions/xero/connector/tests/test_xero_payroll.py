@@ -713,6 +713,7 @@ def test_read_employee_pay_template_nested_field() -> None:
     )
     try:
         result = pay.read_employee_pay_template({"access_token": "tok"}, "tenant-abc", "emp-1")
+        assert set(result) == {"PayTemplate", "ordinary_earnings_rate"}
         # No /PayTemplate sub-path — plain /Employees/{id}.
         assert captured[-1] == "https://api.xero.com/payroll.xro/1.0/Employees/emp-1"
         assert result["PayTemplate"]["EarningsLines"][0]["RatePerUnit"] == 55.0

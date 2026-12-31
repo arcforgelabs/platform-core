@@ -1,8 +1,8 @@
 {
   "name": "@arcforgelabs/openclaw-artifact-review",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
-  "description": "Native review of isolated static HTML and SVG artifacts, with revision-bound notes.",
+  "description": "Review web pages and drawings. Mark a spot and save a note.",
   "license": "MIT",
   "author": {
     "name": "Arc Forge Labs"

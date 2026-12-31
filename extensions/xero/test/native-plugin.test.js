@@ -18,7 +18,6 @@ import {
   runEvidenceAttachments,
   runEvidenceAudit,
 } from "../core.js";
-import { SHARED_PORT, createSharedService } from "../shared-service.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -72,7 +71,7 @@ test("only the administrator can set up Xero and no agent tool handles sign-in",
   assert.equal(api.httpRoutes[0].auth, "plugin");
   assert.equal(api.cliRegistrations.length, 1);
   assert.equal(api.cliRegistrations[0].options.descriptors[0].name, "xero");
-  assert.deepEqual(api.services.map(({ id }) => id), ["xero-mcp-shared"]);
+  assert.deepEqual(api.services.map(({ id }) => id), []);
 });
 
 test("Gateway handler responds through the native RPC callback contract", async () => {
@@ -96,18 +95,17 @@ test("manifest exposes one native MCP server and no dashboard writes", async () 
     "xero_evidence_audit",
   ]);
   assert.deepEqual(Object.keys(manifest.mcpServers), ["xero"]);
-  // Shared streamable-HTTP server: one backend chain for every session, not
-  // one stdio chain per session.
-  assert.equal(manifest.mcpServers.xero.transport, "streamable-http");
-  assert.equal(manifest.mcpServers.xero.url, `http://127.0.0.1:${SHARED_PORT}/mcp`);
-  assert.equal(manifest.mcpServers.xero.command, undefined);
+  assert.equal(manifest.mcpServers.xero.transport, "stdio");
+  assert.equal(manifest.mcpServers.xero.url, undefined);
+  assert.equal(manifest.mcpServers.xero.command, "bash");
+  assert.deepEqual(manifest.mcpServers.xero.args, ["./scripts/run-xero-mcp"]);
   // OpenClaw 9.8 has no separate list or call timeout: requestTimeoutMs covers
   // both, so it stays long for calls queued on the operation lock, and the
   // server answers tools/list from its cached catalogue. A wedged server
   // fails at initialize instead (connectionTimeoutMs, default 30 s).
   assert.ok(manifest.mcpServers.xero.connectionTimeoutMs <= 10000);
   assert.ok(manifest.mcpServers.xero.requestTimeoutMs > 120000);
-  assert.equal(manifest.configSchema.properties.sharedServiceAutoStart.default, true);
+  assert.equal(manifest.configSchema.properties.sharedServiceAutoStart.default, false);
   assert.equal(manifest.dashboard.dataBindings.length, 4);
   assert.deepEqual(manifest.dashboard.actionVerbs, []);
   assert.equal(manifest.configSchema.additionalProperties, false);
@@ -315,101 +313,6 @@ test("OAuth binding reports exact local PKCE contract without a protected secret
   assert.ok(payload.xero_app.scopes.includes("offline_access"));
 });
 
-// --- shared service fallback -------------------------------------------------
-
-function fakeChild() {
-  const child = new EventEmitter();
-  child.exitCode = null;
-  child.kill = (signal) => {
-    child.exitCode = 0;
-    child.killedWith = signal;
-    child.emit("exit", null, signal);
-  };
-  return child;
-}
-
-function harness({ healthy = [], autoStart = true } = {}) {
-  const spawned = [];
-  const logs = [];
-  const failures = [];
-  const timers = [];
-  const probes = [...healthy];
-  const service = createSharedService({
-    connectorRoot: "/opt/xero/connector",
-    env: {},
-    autoStart,
-    probe: async () => (probes.length ? probes.shift() : null),
-    spawnServer: () => {
-      const child = fakeChild();
-      spawned.push(child);
-      return child;
-    },
-    setTimer: (fn) => {
-      timers.push(fn);
-      return timers.length;
-    },
-    clearTimer: () => {},
-  });
-  const ctx = {
-    logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m), error: (m) => logs.push(m) },
-    serviceHealth: { reportFailure: (e) => failures.push(e), clearFailure: () => {} },
-  };
-  const tick = async () => {
-    const fn = timers.shift();
-    assert.ok(fn, "a check is scheduled");
-    await fn();
-  };
-  return { service, ctx, spawned, logs, failures, timers, tick };
-}
-
-test("shared service: starts one gateway-owned server when the service is down", async () => {
-  const h = harness();
-  h.service.start(h.ctx);
-  assert.equal(h.spawned.length, 0, "start() never blocks Gateway startup");
-  await h.tick();
-  assert.equal(h.spawned.length, 1);
-  await h.service.stop();
-  assert.equal(h.spawned[0].killedWith, "SIGTERM");
-  assert.equal(h.timers.length, 0, "a deliberate stop does not schedule a restart");
-});
-
-test("shared service: leaves a healthy systemd server alone", async () => {
-  const h = harness({ healthy: [{ server: "xero", status: "ok", connector_root: "/opt/xero/connector" }] });
-  h.service.start(h.ctx);
-  await h.tick();
-  assert.equal(h.spawned.length, 0);
-  assert.equal(h.failures.length, 0);
-});
-
-test("shared service: restarts a crashed fallback server", async () => {
-  const h = harness();
-  h.service.start(h.ctx);
-  await h.tick();
-  h.spawned[0].emit("exit", 1, null);
-  await h.tick();
-  assert.equal(h.spawned.length, 2, "crash -> re-probe -> respawn");
-});
-
-test("shared service: stands down when a healthy server takes the port after a crash", async () => {
-  // First probe: nothing listening (spawn). After the crash, systemd's unit is up.
-  const h = harness({ healthy: [null, { server: "xero", status: "ok" }] });
-  h.service.start(h.ctx);
-  await h.tick();
-  assert.equal(h.spawned.length, 1);
-  h.spawned[0].emit("exit", 1, null);
-  await h.tick();
-  assert.equal(h.spawned.length, 1, "no second owner for the port");
-});
-
-test("shared service: autoStart false reports health failure instead of spawning", async () => {
-  const h = harness({ autoStart: false });
-  h.service.start(h.ctx);
-  await h.tick();
-  assert.equal(h.spawned.length, 0);
-  assert.equal(h.failures.length, 1);
-  assert.match(h.failures[0].message, /arc-forge-xero-mcp\.service/);
-});
-
 test("every Xero manifest carries the one YYYY.M.PATCH release version", async () => {
   const read = async (file) => JSON.parse(await readFile(path.join(ROOT, file), "utf8")).version;
   const version = await read("package.json");
@@ -566,7 +469,8 @@ test("the Xero setup page shows the exact callback and submits only operator inp
   }
 });
 
-test("setup refuses to enrol against a separately managed service", async () => {
+test("setup refuses to enrol against a separately managed service", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({ json: async () => ({ server: "xero" }) }));
   const api = mockApi();
   plugin.register(api);
   const binding = api.gatewayMethods.find(({ name }) => name === "xero.setup");

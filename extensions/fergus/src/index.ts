@@ -621,7 +621,7 @@ export default definePluginEntry({
   id: pluginId,
   name: "Fergus by Arc Forge",
   description:
-    "Community Fergus trades job-management tools: jobs, quotes, calendar, customers, stock, and more. Not affiliated with Fergus.",
+    "Track jobs, quotes and bookings in Fergus. Arc Forge made this plugin. It is not affiliated with Fergus.",
   configSchema: buildJsonPluginConfigSchema({...configSchema}),
   register(api) {
     for (const {execute, ...tool} of tools) {

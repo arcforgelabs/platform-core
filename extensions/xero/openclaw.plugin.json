@@ -1,8 +1,8 @@
 {
   "id": "arcforgelabs-xero",
   "name": "Xero",
-  "description": "Connect OpenClaw to Xero to track cash flow, manage invoices and bills, review financial reports and prepare accounting changes for your approval.",
-  "version": "2026.12.8",
+  "description": "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
+  "version": "2026.12.9",
   "skills": [
     "./skills"
   ],
@@ -26,8 +26,9 @@
   ],
   "mcpServers": {
     "xero": {
-      "transport": "streamable-http",
-      "url": "http://127.0.0.1:8796/mcp",
+      "transport": "stdio",
+      "command": "bash",
+      "args": ["./scripts/run-xero-mcp"],
       "supportsParallelToolCalls": true,
       "connectionTimeoutMs": 5000,
       "requestTimeoutMs": 130000
@@ -73,8 +74,8 @@
       },
       "sharedServiceAutoStart": {
         "type": "boolean",
-        "default": true,
-        "description": "Start a gateway-owned shared Xero MCP server when none answers on 127.0.0.1:8796."
+        "default": false,
+        "description": "Legacy setting. Xero now uses a separate process for each session."
       }
     },
     "additionalProperties": false

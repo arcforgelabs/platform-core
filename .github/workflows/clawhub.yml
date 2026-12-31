@@ -39,8 +39,12 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Test and build from this commit
-        working-directory: extensions/${{ inputs.plugin }}
         run: |
+          case "$PLUGIN" in
+            artifact-review|fergus|hubspot|local-browser|maintenance|model-instructions|xero) ;;
+            *) exit 1 ;;
+          esac
+          cd "extensions/$PLUGIN"
           npm ci --no-audit --no-fund
           npm test
           npm run build --if-present

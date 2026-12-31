@@ -98,4 +98,4 @@ export function register(api:OpenClawPluginApi,sendReview=sendToResolvedSession)
     },{scope:'operator.write',profileAccess:'required',sessionAccess:{mode:'write'}});
   }
 }
-export default definePluginEntry({id:PLUGIN_ID,name:'Artifact Review',description:'Isolated artifact review with revision-bound notes.',configSchema:emptyPluginConfigSchema(),register});
+export default definePluginEntry({id:PLUGIN_ID,name:'Artifact Review',description:'Review web pages and drawings. Mark a spot and save a note.',configSchema:emptyPluginConfigSchema(),register});

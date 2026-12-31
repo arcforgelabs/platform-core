@@ -1,7 +1,7 @@
 {
   "name": "@arcforgelabs/model-notes",
-  "description": "Add local Ollama provider and model instructions for a selected OpenClaw agent.",
-  "version": "0.1.0",
+  "description": "Give one agent instructions for the Ollama model it uses on your computer.",
+  "version": "0.1.1",
   "type": "module",
   "license": "MIT",
   "author": {

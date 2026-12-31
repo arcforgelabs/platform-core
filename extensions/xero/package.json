@@ -1,6 +1,6 @@
 {
   "name": "@arcforgelabs/openclaw-xero",
-  "version": "2026.12.8",
+  "version": "2026.12.9",
   "type": "module",
   "scripts": {
     "test": "node --test test/native-plugin.test.js",
@@ -25,7 +25,7 @@
       "pluginSdkVersion": "2026.9.8"
     }
   },
-  "description": "Connect OpenClaw to Xero to track cash flow, manage invoices and bills, review financial reports and prepare accounting changes for your approval.",
+  "description": "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
   "license": "MIT",
   "author": {
     "name": "Arc Forge Labs"

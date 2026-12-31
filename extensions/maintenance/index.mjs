@@ -49,7 +49,7 @@ export async function exclusive(fn) {
 export default {
   id: 'agent-maintenance',
   name: 'Maintenance',
-  description: 'Check for plugin updates and approve them in chat.',
+  description: 'Check for plugin updates. Choose which ones to approve in chat.',
   register(api) {
     api.registerCommand(updateCommand({ run: cli, exclusive, log: message => api.logger.info(message) }))
     api.registerTool({

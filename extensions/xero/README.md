@@ -71,7 +71,7 @@ If a reverse proxy serves OpenClaw under a path prefix, also forward
 Preserve the query string and keep it out of access logs. Opening that URL
 without parameters should show “Missing or invalid OAuth state.”
 
-The page requires the Gateway-managed Xero service and encrypted storage. It cannot change the approved login, app or pinned organisation during an upgrade.
+The page requires encrypted storage. It cannot change the approved login, app or pinned organisation during an upgrade.
 Use the operator CLI for other scope combinations. Its default is Full access.
 
 ## Upgrading to 2026.12.3
@@ -149,47 +149,13 @@ organisation, and agent tools take no tenant argument. A leftover registry from
 the retired multi-business layout makes every command refuse until it is
 removed.
 
-## Shared MCP server (0.4+)
+## Upgrading to 2026.12.9
 
-The `xero` MCP server is one shared streamable-HTTP server at
-`http://127.0.0.1:8796/mcp`. It is not a stdio process per agent session.
-Every session on the Gateway shares one backend chain: the official Xero Node
-server and the workflows companion. Stdio MCP runtimes are
-session-scoped in OpenClaw and stay alive until the session is reset, so the
-old per-session chain grew with the number of sessions.
-
-The plugin owns the server. At Gateway start a background service probes
-`/healthz`. If nothing healthy answers, it starts one server, restarts it if
-it crashes, and stops it with the Gateway. Because the plugin starts it, the
-server always runs the current plugin version after `openclaw plugins update`
-and a Gateway restart. If an operator already runs the systemd unit
-(`xero-mcp service install`), the plugin stands down. Set
-`plugins.entries.arcforgelabs-xero.config.sharedServiceAutoStart` to `false`
-to require an external server.
-
-The server starts its backend chain as soon as it starts. New sessions do
-not wait for it: `initialize` answers at once and `tools/list` comes from the
-tool catalogue cached on disk, refreshed whenever a backend comes up with a
-changed list. Only the first start after an install or upgrade, with no cache
-yet, holds `tools/list`, for at most 8 seconds.
-
-Timeouts: `connectionTimeoutMs` is 5 s, so a wedged server costs a new session
-at most 5 s. `requestTimeoutMs` stays 130 s because OpenClaw 9.8 applies it to
-tool calls too, and a call can queue for up to 120 s on the account-wide
-operation lock. OpenClaw also uses it as the tool-listing timeout, but listing
-answers from the cache.
-
-The server binds loopback only and checks `Host`/`Origin`. Tokens never
-reach it through the environment; they stay in the encrypted local store.
-
-```sh
-openclaw mcp status --verbose          # xero: streamable-http, 127.0.0.1:8796
-xero-mcp health                        # exit 0 when every backend is up
-```
-
-`xero_status` reports the same health under `sharedService`. As a safety net
-for any remaining stdio MCP servers, set `mcp.sessionIdleTtlMs` (for example
-`600000`, 10 minutes). Apply plugin installs and updates with a Gateway restart.
+Stop any separate Xero MCP service before upgrading. Restart the Gateway.
+Run `openclaw mcp status --verbose` and check that Xero uses stdio in a new
+session. Each session now starts its own process, which can use more memory.
+The old sharedServiceAutoStart setting has no effect. Setup pauses if it
+detects an old Xero service. Keep your existing encrypted store.
 
 ## Tool policy
 
@@ -221,7 +187,7 @@ with `apply: true` and a preflight report. Obtain operator confirmation first.
 Payroll, exports and local rules require separate grants.
 
 These examples limit tool calls through OpenClaw. They do not change OAuth
-scopes or isolate the shared localhost service. Keep shell, direct HTTP,
+scopes. Keep shell, direct HTTP,
 browser and credential access away from restricted agents. Restart the
 Gateway and any separately managed service after upgrading. Check the tool
 list in a fresh session for each agent before connecting live data.

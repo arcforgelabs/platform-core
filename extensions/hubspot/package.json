@@ -1,6 +1,6 @@
 {
   "name": "@arcforgelabs/openclaw-hubspot",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -45,7 +45,7 @@
       "pluginSdkVersion": "2026.12.24"
     }
   },
-  "description": "Community plugin for HubSpot CRM in OpenClaw, with a bundled CLI and skill.",
+  "description": "Find contacts and manage tasks and deals in HubSpot. HubSpot does not make or endorse this plugin.",
   "license": "MIT",
   "author": {
     "name": "Arc Forge Labs"

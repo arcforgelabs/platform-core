@@ -705,7 +705,7 @@ def read_employee_pay_template(
         employee_id: The EmployeeID UUID.
 
     Returns:
-        Parsed API response dict.  The ``PayTemplate`` is a NESTED field on the
+        Only the template and ordinary rate. The ``PayTemplate`` is a NESTED field on the
         employee (``GET /Employees/{EmployeeID}`` → root ``Employees``[0] →
         ``PayTemplate`` → ``EarningsLines``), NOT a ``/PayTemplate`` sub-path.
         Convenience keys: ``PayTemplate`` (the extracted template object) and
@@ -730,7 +730,6 @@ def read_employee_pay_template(
             except (TypeError, ValueError):
                 ordinary_rate = None
     return {
-        **response,
         "PayTemplate": template,
         "ordinary_earnings_rate": ordinary_rate,
     }

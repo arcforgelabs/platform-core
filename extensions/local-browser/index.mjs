@@ -58,7 +58,7 @@ function requestContext(client) {
 export default definePluginEntry({
   id: "arcforgelabs-robo-local-browser",
   name: "Linux Desktop Browser",
-  description: "Use the visible Linux desktop WebKit tab in an admitted chat turn.",
+  description: "Let your agent read, click and type in the browser tab you see on your Linux desktop.",
   register(api) {
     api.session.controls.registerControlUiDescriptor({
       id: handoffView,

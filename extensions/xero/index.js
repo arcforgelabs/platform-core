@@ -14,7 +14,7 @@ import xeroCore, {
 const plugin = defineToolPlugin({
   id: "arcforgelabs-xero",
   name: "Xero",
-  description: "Connect OpenClaw to Xero to track cash flow, manage invoices and bills, review financial reports and prepare accounting changes for your approval.",
+  description: "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
   activation: {
     onStartup: true,
     onCommands: ["xero"],
@@ -29,8 +29,8 @@ const plugin = defineToolPlugin({
       ),
       sharedServiceAutoStart: Type.Optional(
         Type.Boolean({
-          default: true,
-          description: "Start a gateway-owned shared Xero MCP server when none answers on 127.0.0.1:8796.",
+          default: false,
+          description: "Legacy setting. Xero now uses a separate process for each session.",
         }),
       ),
     },

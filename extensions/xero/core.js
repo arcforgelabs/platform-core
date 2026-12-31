@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SHARED_HEALTH_URL, createSharedService, probeSharedService } from "./shared-service.js";
+import { SHARED_HEALTH_URL, probeSharedService } from "./shared-service.js";
 
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONNECTOR_ROOT = path.join(PLUGIN_ROOT, "connector");
@@ -416,12 +416,11 @@ function gatewayHandler(run) {
   };
 }
 
-function registerGateway(api, config, service, env) {
+function registerGateway(api, config, env) {
   const setup = setupHandler(connectorRoot(config), env);
   api.registerGatewayMethod("xero.setup", async (request) => {
     const health = await probeSharedService();
-    const child = service.child;
-    if (!child?.pid || child.exitCode !== null || child.pid !== health?.pid) {
+    if (health) {
       return request.respond(true, { state: "error", reason: "service" });
     }
     return setup(request);
@@ -461,7 +460,7 @@ function registerCli(api, config) {
       descriptors: [
         {
           name: "xero",
-          description: "Run the Arc Forge Xero connector CLI",
+          description: "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
           hasSubcommands: true,
           machineOutput: () => true,
         },
@@ -477,14 +476,8 @@ export default {
   register(api) {
     const config = api.pluginConfig || {};
     const env = childEnvironment();
-    const service = createSharedService({
-      connectorRoot: connectorRoot(config),
-      env,
-      autoStart: config.sharedServiceAutoStart !== false,
-    });
-    registerGateway(api, config, service, env);
+    registerGateway(api, config, env);
     registerCli(api, config);
-    api.registerService?.(service);
     api.registerHttpRoute({
       path: "/xero/oauth/callback",
       auth: "plugin",
