@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installation } from './installation'
-import { directoryFrom } from './keycloak'
+import { directoryFrom, newAccountId } from './keycloak'
 
 const env = {
   KEYCLOAK_ADMIN_ORIGIN: 'https://admin.example',
@@ -720,4 +720,14 @@ describe('organization invitation recovery', () => {
       ).rejects.toThrow(expected)
     }
   )
+})
+
+it('maps all byte values evenly to the existing account alphabet', () => {
+  const alphabet = '0123456789abcdefghjkmnpqrstvwxyz'
+  const symbols = Array.from({ length: 256 }, (_, byte) => {
+    const id = newAccountId((n) => new Uint8Array(n).fill(byte))
+    expect(id).toBe('c' + id[1].repeat(5))
+    return id[1]
+  })
+  expect(symbols.join('')).toBe(alphabet.repeat(8))
 })

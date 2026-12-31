@@ -68,7 +68,7 @@ type Credit = {
 const credits = new Map<string, Credit>()
 const edits: Edit[] = []
 const commits = new Map<string, { id: string; name: string }>()
-const calls: string[] = []
+const metronomePaths: string[] = []
 
 let purchaseSession: object | undefined
 async function event(
@@ -167,7 +167,6 @@ beforeAll(async () => {
         },
         outboundService: async (request: RuntimeRequest) => {
           const url = new URL(request.url)
-          calls.push(url.hostname + url.pathname)
           if (url.hostname === 'api.stripe.com') {
             if (
               url.pathname === '/v1/checkout/sessions/cs_topup' &&
@@ -191,6 +190,7 @@ beforeAll(async () => {
           }
           if (url.hostname !== 'api.metronome.com')
             throw new Error('Unexpected external network: ' + url.hostname)
+          metronomePaths.push(url.pathname)
           expect(request.headers.get('authorization')).toBe('Bearer synthetic')
           if (metronomeDown)
             return RuntimeResponse.json({ message: 'down' }, { status: 500 })
@@ -280,7 +280,7 @@ async function freshTopUp() {
     .run()
   edits.length = 0
   commits.clear()
-  calls.length = 0
+  metronomePaths.length = 0
   paymentStatus = 'paid'
   amountTotal = 5000
   amountTax = undefined
@@ -329,12 +329,12 @@ describe.sequential(
           .status
       ).toBe(200)
       expect(edits).toHaveLength(1)
-      expect(calls.filter((c) => c.startsWith('api.metronome.com'))).toEqual([
-        'api.metronome.com/v1/customers',
-        'api.metronome.com/v1/customers',
-        'api.metronome.com/v2/contracts/list',
-        'api.metronome.com/v1/contracts/create',
-        'api.metronome.com/v2/contracts/edit',
+      expect(metronomePaths).toEqual([
+        '/v1/customers',
+        '/v1/customers',
+        '/v2/contracts/list',
+        '/v1/contracts/create',
+        '/v2/contracts/edit',
       ])
     })
 
@@ -568,7 +568,7 @@ describe.sequential('a paid plan meters its account', () => {
   })
 
   it('never fails the plan webhook when Metronome is down; the next paid invoice meters it', async () => {
-    calls.length = 0
+    metronomePaths.length = 0
     metronomeDown = true
     expect((await paid('evt_plan_down', ORDER)).status).toBe(200)
     metronomeDown = false
@@ -581,15 +581,15 @@ describe.sequential('a paid plan meters its account', () => {
   })
 
   it('makes no second customer or contract on a later invoice', async () => {
-    calls.length = 0
+    metronomePaths.length = 0
     expect((await paid('evt_plan_2', ORDER)).status).toBe(200)
-    expect(calls.filter((c) => c.startsWith('api.metronome.com'))).toEqual([])
+    expect(metronomePaths).toEqual([])
   })
 
   it('meters no order that has no account yet', async () => {
-    calls.length = 0
+    metronomePaths.length = 0
     expect((await paid('evt_plain', plain)).status).toBe(200)
-    expect(calls.filter((c) => c.startsWith('api.metronome.com'))).toEqual([])
+    expect(metronomePaths).toEqual([])
   })
 })
 

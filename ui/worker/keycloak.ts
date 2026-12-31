@@ -1217,9 +1217,8 @@ export function accountName(org: { name: string; alias: string }) {
 }
 
 export function newAccountId(random: (n: number) => Uint8Array = randomBytes) {
-  return (
-    'c' + [...random(5)].map((b) => ID_LETTERS[b % ID_LETTERS.length]).join('')
-  )
+  // Five low bits select one of 32 letters. Keep existing account aliases stable.
+  return 'c' + [...random(5)].map((b) => ID_LETTERS[b & 31]).join('')
 }
 
 function randomBytes(n: number) {
