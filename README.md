@@ -1,15 +1,12 @@
-# Arc Forge Platform Core
+# Arc Forge Platform
 
-Build and test Arc Forge software on standard GitHub-hosted Linux runners.
+[Arc Forge](https://arcforge.au) sets up your OpenClaw agents and keeps them running. You choose which tools each agent can use and when it must ask first.
 
-## Linux desktop
+For example, you can let an agent look up a customer and ask you before it makes a change.
 
-[Build and test the Linux desktop](components/openclaw-linux-desktop/README.md) from pinned OpenClaw source. The workflow runs the installed application against local browser and gateway fixtures.
+## What you can try here
 
-## Scope
+- [Linux desktop](components/openclaw-linux-desktop/) builds the Ubuntu app and checks that you can switch between agents.
+- [Tool shelf](components/tool-shelf/) checks that updates install all the tools an agent needs before it starts using them.
 
-A successful run verifies the source at that commit. Releases, signing, customer configuration and deployment approvals are handled separately.
-
-## Tool shelf
-
-[Run the Ansible installation tests](components/tool-shelf/README.md) with synthetic tools in a temporary directory. Three jobs check that updates switch cleanly between complete sets of files.
+[See the latest test results](https://github.com/arcforgelabs/platform-core/actions). These tests run on temporary machines. They do not update your agents or publish a release.

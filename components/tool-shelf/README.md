@@ -1,13 +1,7 @@
 # Tool shelf
 
-The role installs tools in a content-addressed directory and switches a single link once every file is in place. Existing jobs can keep using the old directory. The tests exercise the actual Ansible tasks against local temporary directories with synthetic tools.
+The tool shelf keeps an agent’s tools together. When an update starts, the agent keeps using the old set until the new one is ready.
 
-The three CI partitions run eleven cases covering file ownership and modes, links, idempotency, check mode, opt-in behavior, binary data, and changes to files or their metadata. The fixture preserves the number of tools and the mix of permissions. Checks of the live tool inventory and its callers remain separate.
+The [tests](../../.github/workflows/tool-shelf.yml) install sample tools in a temporary folder. They check that each file has the right owner and access rules. They also check that an update can run twice without changing the result.
 
-To run all cases in a disposable Ubuntu environment, install the Python packages listed in the workflow, then run these commands from this folder.
-
-~~~bash
-/usr/bin/python3 scripts/install-ansible /tmp/shelf-venv
-sudo env PATH="/tmp/shelf-venv/bin:/usr/sbin:/usr/bin:/sbin:/bin" PLATFORM_TEST_NO_SKIP=1 \
-  /usr/bin/python3 -I ansible/roles/gateway-runner/tests/test-tool-shelf.py -v
-~~~
+To run all 11 tests, choose **Tool shelf** in **Actions** and select **Run workflow**.

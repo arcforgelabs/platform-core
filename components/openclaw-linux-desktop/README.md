@@ -1,7 +1,7 @@
-# Linux desktop build
+# Linux desktop
 
-The [Linux desktop workflow](../../.github/workflows/openclaw-linux-desktop.yml) builds the Arc Forge OpenClaw Debian package on a fresh Ubuntu runner. It verifies the [upstream source](https://github.com/openclaw/openclaw) against the commit in `release.json` before applying the patches.
+The Ubuntu app lets you connect to OpenClaw and use a browser inside the app.
 
-The build installs the package in the runner and exercises the inline browser and gateway switch with local fixtures. It also checks the package checksum and source receipt. The runner discards the package and diagnostic files when the job ends.
+The [desktop test](../../.github/workflows/openclaw-linux-desktop.yml) builds the app from the [chosen OpenClaw version](release.json). It installs the app on Ubuntu, opens the browser and switches between two test connections.
 
-Run **OpenClaw Linux Desktop** manually from Actions or change the component on the main branch. This build has no signing or release step.
+To run it, open **Actions**, choose **OpenClaw Linux Desktop** and select **Run workflow**. The test machine discards the installer when the run ends.
