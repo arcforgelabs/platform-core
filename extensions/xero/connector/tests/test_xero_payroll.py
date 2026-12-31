@@ -213,6 +213,28 @@ def test_payrun_preflight_summary_per_payday() -> None:
     assert summary["sg_due_date"] == "2026-07-15"
 
 
+def test_cli_payrun_keeps_rows_out_of_stdout() -> None:
+    import argparse
+    import json
+    import tempfile
+    from unittest.mock import patch
+    import xero_core as core
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "rows.json"
+        path.write_text(json.dumps([{"employee_id": "row-id", "name": "Sample", "ordinary_earnings": 100}]))
+        report = path.with_name("report.json")
+        for out in (None, str(report)):
+            args = argparse.Namespace(employees=str(path), pay_date="2026-07-15", sg_rate=0.12, out=out)
+            with patch.object(core, "_check_payroll_scope_gate", return_value=None), patch.object(core, "write_json") as emit:
+                assert core.command_payroll_prepare_payrun(args) == 0
+                payload = emit.call_args.args[0]
+                assert payload["employee_count"] == 1
+                assert "employees" not in payload and "row-id" not in json.dumps(payload)
+        assert json.loads(report.read_text())["employees"][0]["employee_id"] == "row-id"
+        assert report.stat().st_mode & 0o077 == 0
+
+
 def test_payrun_preflight_summary_rejects_missing_earnings() -> None:
     employees = [{"employee_id": "emp-1", "name": "Alice"}]
     try:
@@ -764,6 +786,7 @@ def main() -> int:
     test_check_payroll_scopes_accepts_list()
     test_payrun_preflight_summary_quarterly()
     test_payrun_preflight_summary_per_payday()
+    test_cli_payrun_keeps_rows_out_of_stdout()
     test_payrun_preflight_summary_rejects_missing_earnings()
     test_payrun_preflight_summary_embeds_super_fund_usi()
     test_payrun_preflight_summary_honesty_notice_denies_api_super()

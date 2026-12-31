@@ -26,7 +26,7 @@ and then clearly state the human steps required.
 
 From 2026-07-01, employers must pay the SG super contribution alongside each
 payday (instead of quarterly).  Any org hiring from that date needs the
-per-payday loop from day one.  Sole traders (Arc Forge today) have no SG
+per-payday loop from day one.  Sole traders have no SG
 obligation to themselves; this module is dormant unless an employee is present.
 
 Reference: ATO — <https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/payday-super>
@@ -380,19 +380,19 @@ def payrun_preflight_summary(
     total_gross = 0.0
     total_sg = 0.0
 
-    for emp in employees:
+    for row, emp in enumerate(employees, 1):
         emp_id = str(emp.get("employee_id") or "").strip()
         name = str(emp.get("name") or emp_id or "").strip()
         earnings_raw = emp.get("ordinary_earnings")
         if earnings_raw is None:
             raise PayrollError(
-                f"employee {name!r}: 'ordinary_earnings' is required"
+                f"employee row {row}: 'ordinary_earnings' is required"
             )
         try:
             earnings = round(float(earnings_raw), 2)
         except (TypeError, ValueError) as exc:
             raise PayrollError(
-                f"employee {name!r}: 'ordinary_earnings' must be a number"
+                f"employee row {row}: 'ordinary_earnings' must be a number"
             ) from exc
 
         sg_info = compute_sg_accrual(earnings, sg_rate=sg_rate, verify_rate=False)

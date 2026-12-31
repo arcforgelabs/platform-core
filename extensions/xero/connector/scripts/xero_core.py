@@ -6355,7 +6355,7 @@ def command_payroll_prepare_payrun(args: argparse.Namespace) -> int:
       • Execute or initiate super payments — UI-only, SMS-code authorisation,
         SuperChoice clearing house (4–7 business days).
 
-    Sole-trader orgs (Arc Forge today): no SG obligation; this command is dormant
+    Sole-trader orgs: no SG obligation; this command is dormant
     until an employee exists.
 
     After reviewing the output, the human:
@@ -6432,21 +6432,23 @@ def command_payroll_prepare_payrun(args: argparse.Namespace) -> int:
         "to the OAuth app's allowed scopes. Human consent required in the browser."
     )
 
+    # Row-level data belongs only in an explicitly requested local report.
+    result = {
+        "ok": True,
+        "mode": "payroll-prepare-payrun",
+        "pay_date": pay_date,
+        "employee_count": len(employees_raw),
+        "total_sg_accrual": float(summary["total_sg_accrual"]),
+        "total_gross_ordinary_earnings": float(summary["total_gross_ordinary_earnings"]),
+        "sg_due_date": summary["sg_due_date"],
+        "rate_verification_required": True,
+        "platform_limits": summary["platform_limits"],
+    }
     if args.out:
         out_path = Path(args.out).expanduser().resolve()
         xero_finance_rules.write_json_file(out_path, summary)
-        write_json(
-            {
-                "ok": True,
-                "mode": "payroll-prepare-payrun",
-                "report": str(out_path),
-                "pay_date": pay_date,
-                "employee_count": summary["employee_count"],
-                "total_sg_accrual": summary["total_sg_accrual"],
-            }
-        )
-    else:
-        write_json(summary)
+        result["report"] = str(out_path)
+    write_json(result)
     return 0
 
 
@@ -7148,7 +7150,7 @@ def build_parser() -> argparse.ArgumentParser:
             f"Default: {xero_payroll.SG_RATE_DEFAULT} (may be stale)."
         ),
     )
-    payroll_prepare.add_argument("--out", help="Write the dry-run summary to a JSON file")
+    payroll_prepare.add_argument("--out", help="Save full employee details to a local JSON file. The terminal shows totals only.")
     payroll_prepare.add_argument("--ignore-scope-check", action="store_true", help="Continue even if payroll scopes are not detected")
     payroll_prepare.set_defaults(func=command_payroll_prepare_payrun)
 
