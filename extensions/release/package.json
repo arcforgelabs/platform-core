@@ -1,5 +1,10 @@
 {
   "name": "plugin-release-tools",
   "private": true,
-  "dependencies": { "clawhub": "0.28.3" }
+  "dependencies": { "clawhub": "0.28.3" },
+  "overrides": {
+    "ignore-walk@8": {
+      "minimatch": "^11.0.8"
+    }
+  }
 }

@@ -48,6 +48,13 @@ and CI. They do not update a separately installed gateway. When updating
 OpenClaw, remove the override in each project whose lockfile stays on a
 patched version without it. Run a clean install, tests and build to verify.
 
+### ClawHub release dependencies
+
+The release tool uses a minimatch override for ignore-walk 8. On a ClawHub
+upgrade, remove the override if a clean install still selects a patched
+minimatch (11.0.8 or later) without it. Check with
+`npm ls --prefix extensions/release minimatch` and verify each package in CI.
+
 ## Update an existing ClawHub plugin
 
 Use the [ClawHub workflow](../.github/workflows/clawhub.yml) on Core main.
