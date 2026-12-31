@@ -1,6 +1,12 @@
 name: Tool shelf
 on:
   push:
+    branches: [main]
+    paths:
+      - 'components/tool-shelf/**'
+      - '.github/workflows/tool-shelf.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'components/tool-shelf/**'
       - '.github/workflows/tool-shelf.yml'

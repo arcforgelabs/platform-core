@@ -1,6 +1,12 @@
 name: Connector package
 on:
   push:
+    branches: [main]
+    paths:
+      - 'components/connector-package/**'
+      - '.github/workflows/connector-package.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'components/connector-package/**'
       - '.github/workflows/connector-package.yml'

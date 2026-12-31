@@ -7,6 +7,12 @@ on:
       - .github/workflows/extensions.yml
       - extensions/**
       - ui/src/components/mascots.json
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/extensions.yml
+      - extensions/**
+      - ui/src/components/mascots.json
   workflow_dispatch:
 
 permissions:

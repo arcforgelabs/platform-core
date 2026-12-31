@@ -1,6 +1,13 @@
 name: Console
 on:
   push:
+    branches: [main]
+    paths:
+      - 'ui/**'
+      - 'extensions/connector/src/signed-inventory.ts'
+      - '.github/workflows/console.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'ui/**'
       - 'extensions/connector/src/signed-inventory.ts'

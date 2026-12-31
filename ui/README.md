@@ -6,12 +6,12 @@ Sign in to see the OpenClaw agents you can use. The console also lets you manage
 
 Use Node.js 22. From this folder, run the commands below.
 
-~~~sh
+```sh
 corepack enable
 pnpm install --frozen-lockfile
 pnpm build
 pnpm build:worker
-~~~
+```
 
 The last command checks the server code without sending it to a live service.
 

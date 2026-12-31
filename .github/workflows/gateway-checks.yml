@@ -1,6 +1,15 @@
 name: Gateway behavior
 on:
   push:
+    branches: [main]
+    paths:
+      - 'components/gateway-checks/**'
+      - 'components/gateway-setup/ansible/roles/openclaw-gateway/**'
+      - 'components/gateway-setup/scripts/install-ansible'
+      - 'components/gateway-setup/versions.yaml'
+      - '.github/workflows/gateway-checks.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'components/gateway-checks/**'
       - 'components/gateway-setup/ansible/roles/openclaw-gateway/**'

@@ -1,6 +1,12 @@
 name: Gateway setup
 on:
   push:
+    branches: [main]
+    paths:
+      - 'components/gateway-setup/**'
+      - '.github/workflows/gateway-setup.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'components/gateway-setup/**'
       - '.github/workflows/gateway-setup.yml'

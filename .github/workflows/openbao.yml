@@ -1,6 +1,12 @@
 name: OpenBao integration
 on:
   push:
+    branches: [main]
+    paths:
+      - 'components/openbao-tests/**'
+      - '.github/workflows/openbao.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'components/openbao-tests/**'
       - '.github/workflows/openbao.yml'
