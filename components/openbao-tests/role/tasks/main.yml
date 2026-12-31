@@ -1,0 +1,38 @@
+- name: Write the snapshot R2 endpoint
+  ansible.builtin.copy:
+    dest: /etc/openbao/backup/r2.env
+    content: R2_ENDPOINT=https://{{ lookup('ansible.builtin.pipe', 'sops --decrypt --extract ' ~ ('["r2_account_id"]' | quote) ~ ' ' ~ (openbao_r2_sops_file | quote)) }}.r2.cloudflarestorage.com
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  when: inventory_hostname != 'offline-fixture'
+- name: Write the snapshot R2 credentials
+  ansible.builtin.template:
+    src: r2.curlrc.j2
+    dest: /etc/openbao/backup/r2.curlrc
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+  when: inventory_hostname != 'offline-fixture'
+- name: Write the audit R2 endpoint
+  ansible.builtin.copy:
+    dest: /etc/openbao/backup/r2-audit.env
+    content: R2_ENDPOINT=https://{{ lookup('ansible.builtin.pipe', 'sops --decrypt --extract ' ~ ('["r2_account_id"]' | quote) ~ ' ' ~ (openbao_audit_r2_sops_file | quote)) }}.r2.cloudflarestorage.com
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  when: inventory_hostname != 'offline-fixture'
+- name: Write the audit R2 credentials
+  ansible.builtin.template:
+    src: r2-audit.curlrc.j2
+    dest: /etc/openbao/backup/r2-audit.curlrc
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+  when: inventory_hostname != 'offline-fixture'

@@ -1,0 +1,7 @@
+user = "{{ lookup('ansible.builtin.pipe', 'sops --decrypt --extract ' ~ ('["r2_access_key_id"]' | quote) ~ ' ' ~ (openbao_audit_r2_sops_file | quote)) }}:{{ lookup('ansible.builtin.pipe', 'sops --decrypt --extract ' ~ ('["r2_secret_access_key"]' | quote) ~ ' ' ~ (openbao_audit_r2_sops_file | quote)) }}"
+aws-sigv4 = "aws:amz:auto:s3"
+header = "x-amz-content-sha256: UNSIGNED-PAYLOAD"
+fail
+silent
+show-error
+retry = 3

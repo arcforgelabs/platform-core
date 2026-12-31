@@ -1,0 +1,39 @@
+name: OpenBao integration
+on:
+  push:
+    paths:
+      - 'components/openbao-tests/**'
+      - '.github/workflows/openbao.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: OpenBao loopback tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: components/openbao-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare test environment
+        run: |
+          if ! /usr/bin/python3 -I -c 'import yaml, jinja2'; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends python3-yaml python3-jinja2
+          fi
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            -o "$RUNNER_TEMP/bao.tgz" https://github.com/openbao/openbao/releases/download/v2.7.4/openbao_2.7.4_linux_amd64.tar.gz
+          echo "07da74902ea02b35acf06dd5e446e02fd8dd982f82ca06a0ae6c4e27a38d0cd4  $RUNNER_TEMP/bao.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/bao.tgz" -C "$RUNNER_TEMP" bao
+      - name: Check audit uploads against a synthetic endpoint
+        run: /usr/bin/python3 -BI role/tests/test-r2-audit.py -v
+      - name: Verify voter selection and service restart decisions
+        run: /usr/bin/python3 -BI test-agent-pick.py -v
+      - name: Check transit seal operation, restart and migration
+        run: PATH="$RUNNER_TEMP:$PATH" bash test-unseal-local.sh

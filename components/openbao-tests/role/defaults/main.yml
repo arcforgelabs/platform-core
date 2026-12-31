@@ -1,0 +1,5 @@
+---
+openbao_r2_sops_file: /synthetic/r2-writer.sops.yaml
+openbao_audit_r2_sops_file: /synthetic/audit-writer.sops.yaml
+openbao_audit_bucket: example-logs
+openbao_audit_prefix: openbao-audit/{{ inventory_hostname }}

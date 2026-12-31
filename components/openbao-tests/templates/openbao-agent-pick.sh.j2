@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Point the OpenBao Agent at a healthy Raft voter (platform vault resilience).
+# A standby sends a write on to the leader, so any unsealed voter serves the
+# Agent. sys/health answers 200 on the active node and 429 on an unsealed
+# standby; a sealed or unreachable voter is skipped.
+#
+#   openbao-agent-pick start   ExecStartPre: write BAO_ADDR to the env file
+#   openbao-agent-pick check   the timer: restart the Agent when its voter is
+#                              no longer healthy and another voter is
+set -euo pipefail
+ADDRS=({% for a in openbao_agent_addrs %}{{ a | quote }} {% endfor %})
+ENV_FILE={{ openbao_agent_addr_file | quote }}
+{% if openbao_agent_ca_cert %}
+CA=(--cacert {{ openbao_agent_ca_cert | quote }})
+{% else %}
+CA=()
+{% endif %}
+
+health() { curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "${CA[@]}" "$1/v1/sys/health" || true; }
+
+# The active voter, else the first unsealed standby. Empty when none answers.
+pick() {
+  local a code standby=""
+  for a in "${ADDRS[@]}"; do
+    code="$(health "$a")"
+    if [ "$code" = 200 ]; then printf '%s' "$a"; return 0; fi
+    if [ "$code" = 429 ] && [ -z "$standby" ]; then standby="$a"; fi
+  done
+  printf '%s' "$standby"
+}
+
+case "${1:-}" in
+  start)
+    addr="$(pick)"
+    # No voter answers: keep the first one. The Agent starts and retries it,
+    # and the timer moves it when a voter comes back.
+    [ -n "$addr" ] || { addr="${ADDRS[0]}"; echo "openbao-agent-pick: no voter answers; using $addr" >&2; }
+    printf 'BAO_ADDR=%s\n' "$addr" >"$ENV_FILE.tmp"
+    mv "$ENV_FILE.tmp" "$ENV_FILE"
+    echo "openbao-agent-pick: Agent uses $addr"
+    ;;
+  check)
+    systemctl is-active --quiet openbao-agent.service || exit 0
+    # No file yet: the Agent still runs from a unit without the picker, or is
+    # starting. Its next start writes the file; do not restart it here.
+    [ -f "$ENV_FILE" ] || exit 0
+    current="$(sed -n 's/^BAO_ADDR=//p' "$ENV_FILE")"
+    code="$(health "${current:-none}")"
+    case "$code" in 200|429) exit 0 ;; esac
+    addr="$(pick)"
+    if [ -z "$addr" ]; then echo "openbao-agent-pick: ${current:-no voter} answers $code and no other voter answers" >&2; exit 0; fi
+    echo "openbao-agent-pick: ${current:-no voter} answers ${code:-nothing}; restarting the Agent on $addr"
+    systemctl restart openbao-agent.service
+    ;;
+  *) echo "usage: openbao-agent-pick start|check" >&2; exit 2 ;;
+esac

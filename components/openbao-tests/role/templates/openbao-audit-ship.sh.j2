@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+dir="{{ openbao_audit_dir }}"
+. /etc/openbao/backup/r2-audit.env
+
+if [ -s "$dir/audit.log" ]; then
+  ts="$(date -u +%Y%m%dT%H%M%SZ)"
+  mv "$dir/audit.log" "$dir/audit-$ts.log"
+  systemctl kill --signal=HUP openbao.service
+  sleep 5
+fi
+
+shopt -s nullglob
+for f in "$dir"/audit-*.log; do
+  gzip -9 "$f"
+done
+for f in "$dir"/audit-*.log.gz; do
+  name="$(basename "$f")"
+  key="{{ openbao_audit_prefix }}/${name:6:4}/$name"
+  curl -K /etc/openbao/backup/r2-audit.curlrc -o /dev/null \
+    -T "$f" "$R2_ENDPOINT/{{ openbao_audit_bucket }}/$key"
+  rm -f "$f"
+  echo "uploaded {{ openbao_audit_bucket }}/$key"
+done
