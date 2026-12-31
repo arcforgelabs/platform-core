@@ -1,0 +1,284 @@
+{
+  "id": "arcforgelabs-connector",
+  "name": "Arc Forge connector",
+  "description": "The box line to the Arc Forge console. Applies the console's agent picture, name, update and telemetry settings, and gives the agent a support ticket tool.",
+  "version": "0.2.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "profileCursor": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "consoleUrl": {
+        "type": "string",
+        "pattern": "^https://",
+        "description": "The Arc Forge console. Default https://platform.arcforge.au."
+      },
+      "accessClientId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "This box's connector Access service token client ID."
+      },
+      "accessClientSecret": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "provider",
+              "id"
+            ],
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "env"
+                  },
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "exec"
+                  },
+                  {
+                    "type": "string",
+                    "const": "store"
+                  }
+                ]
+              },
+              "provider": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ],
+        "description": "This box's connector Access service token secret. Store it as a SecretRef."
+      },
+      "supportDrafts": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "agent",
+          "agentId"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "agent": {
+            "type": "string",
+            "pattern": "^[bc][0-9a-hjkmnp-tv-z]{5}$"
+          },
+          "agentId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "tickets": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Give the agent the support ticket tool. Default off."
+          },
+          "limit": {
+            "type": "object",
+            "properties": {
+              "own": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "read"
+                  },
+                  {
+                    "type": "string",
+                    "const": "write"
+                  }
+                ]
+              },
+              "for": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "read"
+                  },
+                  {
+                    "type": "string",
+                    "const": "write"
+                  }
+                ]
+              },
+              "boxes": {
+                "type": "object",
+                "patternProperties": {
+                  "^[bc][0-9a-hjkmnp-tv-z]{5}$": {
+                    "type": "object",
+                    "properties": {
+                      "opened": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "none"
+                          },
+                          {
+                            "type": "string",
+                            "const": "read"
+                          },
+                          {
+                            "type": "string",
+                            "const": "write"
+                          }
+                        ]
+                      },
+                      "for": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "none"
+                          },
+                          {
+                            "type": "string",
+                            "const": "read"
+                          },
+                          {
+                            "type": "string",
+                            "const": "write"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "anyBox": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "read"
+                  },
+                  {
+                    "type": "string",
+                    "const": "write"
+                  }
+                ]
+              },
+              "account": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "read"
+                  },
+                  {
+                    "type": "string",
+                    "const": "write"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "description": "Give the agent less ticket access than the console allows. The console's limit always applies."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "accessClientSecret",
+          "ownerKind": "capability",
+          "expected": "string"
+        }
+      ]
+    }
+  },
+  "uiHints": {
+    "consoleUrl": {
+      "label": "Console address",
+      "help": "The Arc Forge console. Leave empty for https://platform.arcforge.au."
+    },
+    "accessClientId": {
+      "label": "Console token ID",
+      "help": "This box connector Access service token ID. Arc Forge sets it."
+    },
+    "accessClientSecret": {
+      "label": "Console token secret",
+      "sensitive": true,
+      "help": "Store it as a SecretRef. Arc Forge sets it."
+    },
+    "supportDrafts.enabled": {
+      "label": "Private support drafts",
+      "help": "Only enable on a dedicated staff box bound by a Platform administrator."
+    },
+    "supportDrafts.agent": {
+      "label": "Staff box ID"
+    },
+    "supportDrafts.agentId": {
+      "label": "Local support agent ID"
+    },
+    "tickets.enabled": {
+      "label": "Support ticket tool",
+      "help": "Let the agent open and follow Arc Forge support tickets from chat."
+    },
+    "tickets.limit": {
+      "label": "Ticket access limit",
+      "help": "Give the agent less ticket access than the console allows. It can never get more."
+    }
+  },
+  "controlUi": {
+    "entry": "dist/control-ui/12239bcda4b6b8401877cc8d7132aec4603c36ca353e73de9eb63bd046bd660a/index.js"
+  },
+  "contracts": {
+    "gatewayMethodDispatch": [
+      "authenticated-request"
+    ],
+    "tools": [
+      "arcforge_support_ticket"
+    ]
+  },
+  "toolMetadata": {
+    "arcforge_support_ticket": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    }
+  }
+}

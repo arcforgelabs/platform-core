@@ -1,0 +1,56 @@
+{
+  "id": "arcforgelabs-flow",
+  "name": "Flow by Arc Forge",
+  "description": "Accounts and work: Flow's own book of record, kept in sync with Xero, managed by talking to your agent.",
+  "version": "0.1.0",
+  "backupResources": [
+    {
+      "disposition": "include",
+      "scope": "state",
+      "relativePath": "flow"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "uiCapabilities": [
+    "page",
+    "navigation",
+    "panel"
+  ],
+  "categories": [
+    "productivity"
+  ],
+  "controlUi": {
+    "entry": "dist/control-ui/59ae406b8b7ba7cc1fa35d2aee7ac559786eb58a2a0b48894607838c248683f7/index.js",
+    "styles": [
+      "dist/control-ui/59ae406b8b7ba7cc1fa35d2aee7ac559786eb58a2a0b48894607838c248683f7/index.css"
+    ]
+  },
+  "contracts": {
+    "tools": [
+      "flow_apply_change",
+      "flow_dismiss_change",
+      "flow_get_change",
+      "flow_list_changes",
+      "flow_source_inbox",
+      "flow_list_invoices",
+      "flow_add_organisation",
+      "flow_organisations",
+      "flow_save_rule",
+      "flow_rules",
+      "flow_decide",
+      "flow_source_check",
+      "flow_summary",
+      "flow_count_work_items",
+      "flow_get_work_item",
+      "flow_list_work_items",
+      "flow_write_work_items"
+    ]
+  }
+}

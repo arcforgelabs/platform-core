@@ -1,0 +1,52 @@
+{
+  "id": "model-instructions",
+  "name": "Model Notes",
+  "description": "Local provider and model guidance for an explicitly selected agent.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "agentId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "profiles": {
+        "type": "array",
+        "maxItems": 128,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "instructions"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          }
+        }
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "version": "0.1.0",
+  "contracts": {
+    "conversationAccess": [
+      "read"
+    ]
+  }
+}

@@ -6,6 +6,8 @@ For example, you can let an agent look up a customer and ask you before it makes
 
 ## What you can try here
 
+- [Plugins](extensions/) connect your agent to tools such as Deputy, HubSpot and Bitwarden.
+- [Gateway setup](components/gateway-setup/) checks that updates keep your settings.
 - [Linux desktop](components/openclaw-linux-desktop/) builds the Ubuntu app and checks that you can switch between agents.
 - [Tool shelf](components/tool-shelf/) checks that updates install all the tools an agent needs before it starts using them.
 

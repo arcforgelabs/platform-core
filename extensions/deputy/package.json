@@ -1,0 +1,54 @@
+{
+  "name": "@arcforgelabs/openclaw-deputy",
+  "version": "0.1.1",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "plugin:build": "npm run build && openclaw plugins build --entry ./lib/index.js && node ./scripts/augment-manifest.mjs",
+    "plugin:validate": "npm run plugin:build && openclaw plugins validate --entry ./lib/index.js",
+    "test": "vitest run --config ./vitest.config.ts"
+  },
+  "files": [
+    "lib",
+    "openclaw.plugin.json",
+    "README.md",
+    "skills",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "openclaw": ">=2026.9.3"
+  },
+  "dependencies": {
+    "typebox": "^1.4.6"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./lib/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.9.3",
+      "minGatewayVersion": "2026.9.3"
+    },
+    "build": {
+      "openclawVersion": "2026.9.5",
+      "pluginSdkVersion": "2026.9.5"
+    }
+  },
+  "description": "Unofficial Deputy payroll and workforce integration for OpenClaw, with bundled CLI and skill. Not affiliated with Deputy.",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/tools.git",
+    "directory": "extensions/deputy"
+  },
+  "bin": {
+    "deputy": "./lib/cli.js"
+  }
+}

@@ -1,0 +1,16 @@
+openclaw_gateway_identity:
+  id: demo01
+  agent_name: Test
+  support_email: support@example.com
+  staff:
+    emails: [staff@example.com]
+openclaw_gateway_agent_id: test
+openclaw_gateway_hostname: demo01.example.com
+openclaw_gateway_widget_hostname: demo01-widgets.example.com
+openclaw_gateway_dreaming_timezone: Australia/Adelaide
+openclaw_gateway_r2_account_id: "00000000000000000000000000000000"
+openclaw_gateway_bucket: demo01-gw-backups
+openclaw_gateway_backup_prefix: openclaw
+openclaw_gateway_has_openai_key: false
+openclaw_gateway_sandbox_image: arc-sandbox:bookworm-tools-v1
+openclaw_gateway_sandbox_browser_image: openclaw-sandbox-browser:platform-2026.12.1

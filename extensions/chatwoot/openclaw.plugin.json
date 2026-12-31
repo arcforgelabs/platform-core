@@ -1,0 +1,15 @@
+{
+  "id": "arcforgelabs-chatwoot",
+  "name": "Platform Chatwoot",
+  "description": "Receive verified staff replies without invoking a model or sending a message.",
+  "contracts": { "gatewayMethodDispatch": ["authenticated-request"] },
+  "controlUi": { "entry": "dist/browser/details.js", "styles": ["dist/browser/details.css"] },
+  "channels": [
+    "arcforgelabs-chatwoot"
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

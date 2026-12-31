@@ -1,0 +1,72 @@
+name: OpenClaw plugins
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/extensions.yml
+      - extensions/**
+      - ui/src/components/mascots.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugins:
+    name: Test and build (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: review and field work
+            plugins: artifact-review fergus deputy field
+          - group: accounts and support
+            plugins: connector flow hubspot
+          - group: desktop and tools
+            plugins: bitwarden chatwoot coordinator local-browser maintenance model-instructions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies, test and build
+        env:
+          PLUGINS: ${{ matrix.plugins }}
+        run: |
+          failed=()
+          for plugin in $PLUGINS; do
+            echo "::group::$plugin"
+            (cd "extensions/$plugin" && npm ci --no-audit --no-fund && npm test && npm run build --if-present) || failed+=("$plugin")
+            echo "::endgroup::"
+          done
+          if (( ${#failed[@]} )); then
+            echo "::error::Failed plugins ${failed[*]}"
+            exit 1
+          fi
+
+  bitwarden-e2e:
+    name: Autofill with a local test vault
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check both approval choices with a disposable account
+        run: |
+          CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          CHROME="$CHROME" bash extensions/bitwarden/e2e/run.sh

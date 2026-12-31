@@ -1,0 +1,25 @@
+{
+  "name": "@arcforgelabs/openclaw-robo-local-browser",
+  "description": "Inspect, click, and type in the visible WebKit tab in OpenClaw Desktop for Linux.",
+  "version": "0.3.6",
+  "type": "module",
+  "license": "MIT",
+  "author": { "name": "Arc Forge Labs" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/local-browser"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "files": ["index.mjs", "openclaw.plugin.json", "dist/control-ui/", "assets/icon.png", "README.md", "LICENSE", "PROVENANCE.json"],
+  "engines": { "node": ">=24" },
+  "peerDependencies": { "openclaw": ">=2026.12.4" },
+  "peerDependenciesMeta": { "openclaw": { "optional": true } },
+  "openclaw": {
+    "extensions": ["./index.mjs"],
+    "compat": { "pluginApi": ">=2026.12.4", "minGatewayVersion": "2026.12.4" },
+    "build": { "openclawVersion": "2026.12.4", "pluginSdkVersion": "2026.12.4" }
+  }
+}

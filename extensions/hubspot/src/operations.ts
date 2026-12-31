@@ -1,0 +1,69 @@
+import type { HubSpotClient } from "./client.js"; import { capLimit, compact, type ResolvedHubSpotConfig } from "./config.js";
+/** HubSpot's dated API version. Numbered versions lose support: v4 on 30 March 2027, v1 to v3 in September 2027. */
+export const V = "2026-09"; const OBJ = `/crm/objects/${V}`;
+type D = Record<string, any>; const OBJECTS = /^(?:[A-Za-z0-9_-]+)$/; const IDS = /^\d+$/;
+const s = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : undefined;
+function required(p: D, key: string, action: string) { const value = s(p[key]); if (!value) throw new Error(`${key} is required for ${action}.`); return value; }
+function objectType(p: D) { const value = required(p, "objectType", "hs_objects"); if (!OBJECTS.test(value)) throw new Error("Invalid objectType."); return value; }
+function id(p: D, key = "id") { const value = required(p, key, "this operation"); if (!IDS.test(value)) throw new Error(`Invalid ${key}; IDs must contain digits only.`); return value; }
+function props(p: D) { if (!p.properties || typeof p.properties !== "object" || Array.isArray(p.properties)) throw new Error("properties object is required."); return p.properties; }
+function list(client: HubSpotClient, type: string, p: D) { return client.request("GET", `${OBJ}/${type}`, { query: { limit: capLimit(p.limit), after: s(p.after), properties: Array.isArray(p.properties) ? p.properties.join(",") : s(p.properties), associations: Array.isArray(p.associations) ? p.associations.join(",") : s(p.associations) } }); }
+function search(client: HubSpotClient, type: string, p: D) { return client.request("POST", `${OBJ}/${type}/search`, { body: compact({ query: s(p.query), filterGroups: p.filterGroups, properties: p.properties, sorts: p.sorts, limit: capLimit(p.limit), after: p.after }) }); }
+async function objectOp(client: HubSpotClient, type: string, p: D) { const action = required(p, "action", "object operation"); switch (action) { case "list": return list(client, type, p); case "search": return search(client, type, p); case "get": { const email = s(p.email); const recordId = email ?? id(p); if (email && /[\\/]/.test(email)) throw new Error("Invalid email identifier."); return client.request("GET", `${OBJ}/${type}/${encodeURIComponent(recordId)}`, { query: { idProperty: email ? "email" : s(p.idProperty), properties: Array.isArray(p.properties) ? p.properties.join(",") : s(p.properties), associations: Array.isArray(p.associations) ? p.associations.join(",") : s(p.associations) } }); } case "create": return client.request("POST", `${OBJ}/${type}`, { body: compact({ properties: props(p), associations: p.associations }) }); case "update": return client.request("PATCH", `${OBJ}/${type}/${id(p)}`, { body: { properties: props(p) } }); case "archive": return client.request("DELETE", `${OBJ}/${type}/${id(p)}`); default: throw new Error(`Unsupported action: ${action}.`); } }
+export async function status(c: HubSpotClient, cfg: ResolvedHubSpotConfig) { const x = await c.request("GET", `/account-info/${V}/details`); const d = x as D; return { connected: true, portalId: d.portalId ?? cfg.portalId ?? null, timeZone: cfg.timezone ?? d.timeZone ?? null, accountName: d.accountName ?? d.portalName ?? null, companyName: d.companyName ?? null }; }
+export const contacts = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => objectOp(c, "contacts", p); export const companies = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => objectOp(c, "companies", p); export const deals = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => objectOp(c, "deals", p); export const tickets = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => objectOp(c, "tickets", p); export const objects = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => objectOp(c, objectType(p), p);
+const ENGAGEMENTS = ["notes", "tasks", "emails", "calls", "meetings"] as const;
+const ENGAGEMENT_ASSOCIATION: Record<string, Record<string, number>> = {
+  notes: { contacts: 202, companies: 190, deals: 214 },
+  tasks: { contacts: 204, companies: 192, deals: 216 },
+  emails: { contacts: 198, companies: 186, deals: 210 },
+  calls: { contacts: 194, companies: 182, deals: 206 },
+  meetings: { contacts: 200, companies: 188, deals: 212 },
+};
+function mergeCreateAssociations(type: string, p: D) {
+  const extras: unknown[] = Array.isArray(p.associations) ? [...p.associations] : [];
+  for (const [param, objectType] of [["contactId", "contacts"], ["companyId", "companies"], ["dealId", "deals"]] as const) {
+    const value = s(p[param]);
+    if (!value) continue;
+    if (!IDS.test(value)) throw new Error(`Invalid ${param}.`);
+    extras.push({ to: { id: value }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: ENGAGEMENT_ASSOCIATION[type]?.[objectType] ?? 1 }] });
+  }
+  if (extras.length) p.associations = extras;
+}
+function engagement(c: HubSpotClient, type: string, p: D) { if (!ENGAGEMENTS.includes(type as any)) throw new Error("Invalid engagement type."); if (p.action === "create") { p.properties = { ...(p.properties ?? {}), hs_timestamp: p.timestamp ?? p.properties?.hs_timestamp ?? String(Date.now()) }; mergeCreateAssociations(type, p); } return objectOp(c, type, p); }
+export const notes = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => { if (p.action === "create") { if (!s(p.body)) throw new Error("body is required for create."); p.properties = { ...(p.properties ?? {}), hs_note_body: p.body, hs_timestamp: p.timestamp ?? p.properties?.hs_timestamp ?? String(Date.now()) }; } return engagement(c, "notes", p); };
+export const tasks = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => { if (p.action === "complete") { p.action = "update"; p.properties = { ...(p.properties ?? {}), hs_task_status: "COMPLETED" }; } if (p.action === "create") p.properties = { ...(p.properties ?? {}), hs_timestamp: p.timestamp ?? p.properties?.hs_timestamp ?? String(Date.now()), ...(p.subject ? { hs_task_subject: p.subject } : {}), ...(p.body ? { hs_task_body: p.body } : {}) }; return engagement(c, "tasks", p); };
+export const emails = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => engagement(c, "emails", p); export const calls = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => engagement(c, "calls", p); export const meetings = (c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) => engagement(c, "meetings", p);
+export async function associations(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { const action = required(p, "action", "hs_associations"); const from = required(p, "fromType", action), to = required(p, "toType", action), fromId = id(p, "fromId"); if (!OBJECTS.test(from) || !OBJECTS.test(to)) throw new Error("Invalid association object type."); const path = `${OBJ}/${from}/${fromId}/associations/${to}`; if (action === "list") return c.request("GET", path); const toId = id(p, "toId"); if (action === "create") { const typeId = p.associationTypeId ?? defaultAssociation(from, to); if (typeId === undefined) return c.request("PUT", `${OBJ}/${from}/${fromId}/associations/default/${to}/${toId}`); return c.request("PUT", `${path}/${toId}`, { body: [{ associationCategory: p.associationCategory ?? "HUBSPOT_DEFINED", associationTypeId: typeId }] }); } if (action === "delete") return c.request("DELETE", `${path}/${toId}`); throw new Error(`Unsupported action: ${action}.`); }
+function defaultAssociation(from: string, to: string) { const key = `${from}-${to}`; return ({ "contacts-companies": 1, "deals-contacts": 3, "deals-companies": 5, "tickets-contacts": 16, "notes-contacts": 202, "tasks-contacts": 204, "emails-contacts": 198, "calls-contacts": 194, "meetings-contacts": 200 } as Record<string, number>)[key] ?? (ENGAGEMENT_ASSOCIATION[from]?.[to]); }
+export async function pipelines(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { const type = required(p, "objectType", "hs_pipelines"); if (type !== "deals" && type !== "tickets") throw new Error("objectType must be deals or tickets."); const action = required(p, "action", "hs_pipelines"); if (action === "list") return c.request("GET", `/crm/pipelines/${V}/${type}`); if (action === "get") return c.request("GET", `/crm/pipelines/${V}/${type}/${id(p, "pipelineId")}`); if (action === "create") return c.request("POST", `/crm/pipelines/${V}/${type}`, { body: p.pipeline ?? p }); throw new Error(`Unsupported action: ${action}.`); }
+export async function properties(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { const type = required(p, "objectType", "hs_properties"), action = required(p, "action", "hs_properties"); if (!OBJECTS.test(type)) throw new Error("Invalid objectType."); if (action === "list") return c.request("GET", `/crm/properties/${V}/${type}`); if (action === "get") return c.request("GET", `/crm/properties/${V}/${type}/${required(p, "propertyName", action)}`); if (action === "create") return c.request("POST", `/crm/properties/${V}/${type}`, { body: p.property ?? p }); throw new Error(`Unsupported action: ${action}.`); }
+export async function owners(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { if (p.action === "get") return c.request("GET", `/crm/owners/${V}/${id(p, "ownerId")}`); if (p.action === "list") return c.request("GET", `/crm/owners/${V}`, { query: { limit: capLimit(p.limit), after: p.after } }); throw new Error("Unsupported action."); }
+export async function lists(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { const action = required(p, "action", "hs_lists"); const lid = s(p.listId); if (action === "list") { const offset = p.after === undefined || p.after === "" ? 0 : Number(p.after); if (!Number.isInteger(offset) || offset < 0) throw new Error("after for hs_lists list is a number: pass nextAfter from the last page."); const page = await c.request("POST", `/crm/lists/${V}/search`, { body: compact({ query: s(p.query), count: capLimit(p.limit), offset, listIds: [], processingTypes: [], additionalProperties: [] }) }) as D; const got = Array.isArray(page?.lists) ? page.lists.length : 0; return { ...page, nextAfter: page?.hasMore && got ? String(offset + got) : null }; } if (!lid || !IDS.test(lid)) throw new Error("Valid listId is required."); if (action === "get") return c.request("GET", `/crm/lists/${V}/${lid}`); const ids = Array.isArray(p.recordIds) ? p.recordIds.map((item: unknown) => String(item).trim()).filter(Boolean) : []; if ((action === "add_memberships" || action === "remove_memberships") && (!ids.length || ids.some((item: string) => !IDS.test(item)))) throw new Error("recordIds must be an array of numeric HubSpot record IDs."); if (action === "add_memberships") return c.request("PUT", `/crm/lists/${V}/${lid}/memberships/add`, { body: ids }); if (action === "remove_memberships") return c.request("PUT", `/crm/lists/${V}/${lid}/memberships/remove`, { body: ids }); throw new Error("Unsupported action."); }
+/** Workflows stay on v4: HubSpot has no stable dated flows path yet (2027-03 is beta). Move them when 2027-03 ships. */
+export async function workflows(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) { const action = required(p, "action", "hs_workflows"); if (action === "list") return c.request("GET", "/automation/v4/flows", { query: { limit: capLimit(p.limit), after: p.after } }); const wid = id(p, "workflowId"), cid = id(p, "contactId"); const path = `/automation/v4/flows/${wid}/enrollments`; if (action === "enroll") return c.request("POST", path, { body: { inputs: { contactId: cid } } }); if (action === "unenroll") return c.request("DELETE", `${path}/${cid}`); throw new Error("Unsupported action."); }
+const CALL_PROPERTIES = ["hs_call_title", "hs_call_body", "hs_call_summary", "hs_call_direction", "hs_call_disposition", "hs_call_duration", "hs_call_status", "hs_call_from_number", "hs_call_to_number", "hs_call_has_transcript", "hs_call_transcription_id", "hs_call_recording_url", "hs_timestamp", "hubspot_owner_id"];
+/** A call with its notes, its links, and its transcript when HubSpot gives one. */
+function refusal(error: unknown) {
+  const e = error as { httpStatus?: number; body?: { category?: unknown; message?: unknown } };
+  return [e.httpStatus ? `HTTP ${e.httpStatus}` : undefined, typeof e.body?.category === "string" ? e.body.category : undefined, typeof e.body?.message === "string" ? e.body.message.slice(0, 200) : undefined].filter(Boolean).join(": ") || "unknown error";
+}
+export async function callTranscript(c: HubSpotClient, _cfg: ResolvedHubSpotConfig, p: D) {
+  const callId = id(p);
+  const call = await c.request("GET", `${OBJ}/calls/${callId}`, { query: { properties: CALL_PROPERTIES.join(","), associations: "contacts,companies,deals,tickets" } }) as D;
+  const transcriptId = s(call?.properties?.hs_call_transcription_id);
+  let transcript: unknown = null; let transcriptSource = "none: the call has no transcription id; read hs_call_body and notes on the linked records";
+  if (transcriptId && IDS.test(transcriptId)) {
+    // The dated API documents HubSpot-generated transcripts too (transcriptSource HUBSPOT_GENERATED).
+    try { transcript = await c.request("GET", `/crm/extensions/calling/${V}/transcripts/${transcriptId}`); transcriptSource = `calling transcripts API ${V}`; }
+    catch (error) {
+      // Say why, so a refusal (403 scope or plan) and a missing transcript (404) can be told apart.
+      transcriptSource = `the calling transcripts API refused it (${refusal(error)}); read recap, hs_call_summary, hs_call_body and notes on the linked records`;
+    }
+  }
+  // HubSpot's own call recap: AI summary, action items, questions and answers, participants. Best effort.
+  let recap: unknown = null; let recapSource = "conversation recap API";
+  try { recap = await c.request("GET", `/notetaker/${V}/conversation/recap/0-48/${callId}`); }
+  catch (error) { recapSource = `no recap (${refusal(error)})`; }
+  return { call, transcript, transcriptSource, recap, recapSource };
+}

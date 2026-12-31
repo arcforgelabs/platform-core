@@ -1,0 +1,97 @@
+---
+- name: Resolve the installed HubSpot plugin
+  ansible.builtin.set_fact:
+    openclaw_gateway_hubspot_installed: >-
+      {{ (openclaw_gateway_plugin_inventory.stdout | from_json).plugins
+         | selectattr('id', 'equalto', 'arcforgelabs-hubspot') | list }}
+    openclaw_gateway_hubspot_version: >-
+      {{ (lookup('ansible.builtin.file', openclaw_gateway_hubspot_source ~ '/package.json') | from_json).version }}
+
+- name: HubSpot plugin version (installed, this commit)
+  ansible.builtin.debug:
+    msg: >-
+      HubSpot plugin: installed {{ openclaw_gateway_hubspot_installed[0].version | default('none') if openclaw_gateway_hubspot_installed | length > 0 else 'none' }},
+      this commit {{ openclaw_gateway_hubspot_version }};
+      {{ 'an apply builds and installs it'
+         if openclaw_gateway_hubspot_installed | length == 0 or openclaw_gateway_hubspot_installed[0].version != openclaw_gateway_hubspot_version
+         else 'no change' }}
+
+- name: Build and install the reviewed HubSpot package when absent or changed
+  when:
+    - openclaw_gateway_hubspot_installed | length == 0
+      or openclaw_gateway_hubspot_installed[0].version != openclaw_gateway_hubspot_version
+    - not ansible_check_mode
+  block:
+    - name: Make the HubSpot build folder
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: hubspot-build.
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      register: openclaw_gateway_hubspot_build
+
+    - name: Copy the reviewed HubSpot source (no node_modules, no build output)
+      ansible.builtin.copy:
+        src: "{{ openclaw_gateway_hubspot_source }}/{{ item }}"
+        dest: "{{ openclaw_gateway_hubspot_build.path }}/"
+        owner: "{{ openclaw_gateway_user }}"
+        mode: preserve
+      loop: "{{ openclaw_gateway_hubspot_files }}"
+
+    - name: Install the HubSpot build tools from its lockfile
+      ansible.builtin.command:
+        argv: [npm, ci, --ignore-scripts, --no-audit, --no-fund]
+        chdir: "{{ openclaw_gateway_hubspot_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+
+    - name: Build the HubSpot plugin
+      ansible.builtin.command:
+        argv: [npm, run, build]
+        chdir: "{{ openclaw_gateway_hubspot_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+
+    - name: Pack the HubSpot plugin
+      ansible.builtin.shell:
+        cmd: >-
+          set -euo pipefail;
+          mkdir pkg;
+          cp -r package.json openclaw.plugin.json README.md LICENSE lib skills pkg/;
+          cd pkg && npm pack --silent
+        executable: /bin/bash
+        chdir: "{{ openclaw_gateway_hubspot_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      register: openclaw_gateway_hubspot_pack
+      changed_when: true
+
+    - name: The archive is the reviewed version
+      ansible.builtin.assert:
+        that: openclaw_gateway_hubspot_pack.stdout_lines | last == 'arcforgelabs-openclaw-hubspot-' ~ openclaw_gateway_hubspot_version ~ '.tgz'
+        fail_msg: "Packed {{ openclaw_gateway_hubspot_pack.stdout_lines | last }}, reviewed {{ openclaw_gateway_hubspot_version }}"
+        quiet: true
+
+    - name: Install the HubSpot plugin archive
+      ansible.builtin.command:
+        argv: >-
+          {{ openclaw_gateway_cli + ['plugins', 'install',
+             openclaw_gateway_hubspot_build.path ~ '/pkg/' ~ (openclaw_gateway_hubspot_pack.stdout_lines | last),
+             '--force', '--accept-capabilities', '--acknowledge-install-policy-warning', '--no-enable'] }}
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+  always:
+    - name: Remove the HubSpot build folder
+      ansible.builtin.file:
+        path: "{{ openclaw_gateway_hubspot_build.path }}"
+        state: absent
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      when: openclaw_gateway_hubspot_build.path is defined

@@ -1,0 +1,14 @@
+{
+  "lossless-claw": {
+    "package": "@martian-engineering/lossless-claw",
+    "releases": {
+      "1.3.0": "2026.9.2"
+    }
+  },
+  "arcforgelabs-robo-local-browser": {
+    "package": "@arcforgelabs/openclaw-robo-local-browser",
+    "releases": {
+      "0.3.6": "2026.12.4"
+    }
+  }
+}

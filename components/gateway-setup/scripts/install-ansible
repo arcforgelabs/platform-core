@@ -1,0 +1,37 @@
+#!/usr/bin/python3
+"""Install the versions.yaml Ansible wheel for gateway jobs and CI.
+
+Usage: scripts/install-ansible <venv>
+Install python3-{venv,yaml,jinja2,cryptography,packaging,resolvelib} first.
+Ubuntu supplies the signed runtime dependencies; pip verifies the core wheel.
+"""
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    pin = yaml.safe_load((Path(__file__).resolve().parent.parent / "versions.yaml").read_text())["python"]["ansible-core"]
+    version, digest = str(pin["version"]), pin["sha256"]
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise SystemExit("invalid ansible-core pin")
+    venv = Path(sys.argv[1]).absolute()
+    subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(venv)], check=True)
+    with tempfile.TemporaryDirectory(prefix="ansible-pin-") as directory:
+        requirement = Path(directory) / "requirements.txt"
+        requirement.write_text(f"ansible-core=={version} --hash=sha256:{digest}" + chr(10))
+        subprocess.run([str(venv / "bin/python3"), "-m", "pip", "--isolated", "install",
+                        "--index-url", "https://pypi.org/simple", "--only-binary=:all:",
+                        "--force-reinstall", "--no-deps", "--require-hashes", "-r", str(requirement)], check=True)
+    subprocess.run([str(venv / "bin/ansible-playbook"), "--version"], check=True)
+    (venv / (".pin-" + digest)).touch()
+
+
+if __name__ == "__main__":
+    main()

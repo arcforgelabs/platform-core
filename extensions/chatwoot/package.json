@@ -1,0 +1,30 @@
+{
+  "name": "@arcforgelabs/openclaw-chatwoot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Receive-only Chatwoot channel for Platform Support Lab",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "peerDependencies": {
+    "openclaw": "2026.12.4"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.mjs"
+    ],
+    "channel": {
+      "id": "arcforgelabs-chatwoot",
+      "label": "Chatwoot",
+      "selectionLabel": "Chatwoot (Platform)",
+      "docsPath": "/channels/arcforgelabs-chatwoot",
+      "blurb": "Verified public staff replies in Platform support sessions."
+    }
+  }
+}

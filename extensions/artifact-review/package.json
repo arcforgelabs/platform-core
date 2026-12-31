@@ -1,0 +1,56 @@
+{
+  "name": "@arcforgelabs/openclaw-artifact-review",
+  "version": "0.1.3",
+  "type": "module",
+  "description": "Native review of isolated static HTML and SVG artifacts, with revision-bound notes.",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/artifact-review"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:browser": "node test/browser.mjs"
+  },
+  "files": [
+    "dist",
+    "assets/icon.png",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "peerDependencies": {
+    "openclaw": "2026.12.6-beta.3"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "html-to-image": "1.11.13",
+    "typebox": "1.4.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "openclaw": "2026.12.6-beta.3",
+    "typescript": "7.0.2",
+    "@types/node": "^24.0.0",
+    "playwright-core": "1.57.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.6-beta.3",
+      "minGatewayVersion": "2026.12.6-beta.3"
+    },
+    "build": {
+      "openclawVersion": "2026.12.6-beta.3",
+      "pluginSdkVersion": "2026.12.6-beta.3"
+    }
+  }
+}

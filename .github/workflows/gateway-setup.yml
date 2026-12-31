@@ -1,0 +1,59 @@
+name: Gateway setup
+on:
+  push:
+    paths:
+      - 'components/gateway-setup/**'
+      - '.github/workflows/gateway-setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Gateway setup (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [profiles, settings, plugins, release]
+    defaults:
+      run:
+        working-directory: components/gateway-setup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.part == 'release'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned Ansible core
+        run: |
+          packages=(python3-venv python3-yaml python3-jinja2 python3-cryptography python3-packaging python3-resolvelib)
+          if ! dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" | grep -cx installed | grep -qx "${#packages[@]}"; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "${packages[@]}"
+          fi
+          /usr/bin/python3 scripts/install-ansible "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Validate template output and simulated user changes
+        if: matrix.part == 'profiles'
+        run: |
+          for test in meeting-capture bitwarden hubspot merge-secrets staff-role-provisioning; do
+            python3 -BI "ansible/roles/openclaw-gateway/tests/test-$test.py" -v
+          done
+      - name: Apply settings to synthetic saved configurations
+        if: matrix.part == 'settings'
+        run: |
+          for test in box-settings default-model sandbox-choice; do
+            python3 -BI "ansible/roles/openclaw-gateway/tests/test-$test.py" -v
+          done
+      - name: Exercise plugin lifecycle against a simulated CLI
+        if: matrix.part == 'plugins'
+        run: python3 -BI ansible/roles/openclaw-gateway/tests/test-plugin-drift.py -v
+      - name: Check rendered configurations with stock OpenClaw and pinned plugins
+        if: matrix.part == 'release'
+        run: bash ansible/roles/openclaw-gateway/tests/test-recommended-setup.sh

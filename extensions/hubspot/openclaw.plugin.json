@@ -1,0 +1,356 @@
+{
+  "id": "arcforgelabs-hubspot",
+  "name": "HubSpot by Arc Forge",
+  "description": "Community plugin for HubSpot CRM. Arc Forge Labs maintains it. This plugin is not affiliated with or endorsed by HubSpot, Inc.",
+  "version": "0.1.10",
+  "configSchema": {
+    "type": "object",
+    "required": [
+      "accessToken"
+    ],
+    "properties": {
+      "accessToken": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "provider",
+              "id"
+            ],
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "env"
+                  },
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "exec"
+                  },
+                  {
+                    "type": "string",
+                    "const": "store"
+                  }
+                ]
+              },
+              "provider": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ],
+        "description": "HubSpot private app or service-key token. Prefer a host-managed SecretRef including source store."
+      },
+      "portalId": {
+        "type": "string",
+        "pattern": "^[0-9]+$"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "Optional IANA timezone; no default."
+      },
+      "webhook": {
+        "type": "object",
+        "required": [
+          "clientSecret",
+          "publicUrl",
+          "agentId"
+        ],
+        "properties": {
+          "clientSecret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "source",
+                  "provider",
+                  "id"
+                ],
+                "properties": {
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "env"
+                      },
+                      {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      {
+                        "type": "string",
+                        "const": "exec"
+                      },
+                      {
+                        "type": "string",
+                        "const": "store"
+                      }
+                    ]
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "description": "The HubSpot app client secret that signs webhooks. Prefer a host-managed SecretRef."
+          },
+          "publicUrl": {
+            "type": "string",
+            "pattern": "^https://",
+            "description": "The public HTTPS origin HubSpot calls, for example https://box-hooks.example.com."
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The agent that runs the call follow-up."
+          },
+          "followUpPrompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Optional call-to-tasks prompt; replaces the built-in prompt."
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Legacy chat grouping setting. Ignored for native automation runs."
+          },
+          "wakeOn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "call.hs_call_summary",
+                "note.creation",
+                "call.creation",
+                "call.hs_call_body",
+                "call.hs_call_has_transcript"
+              ]
+            },
+            "description": "HubSpot events that wake the agent. Unset: call.hs_call_summary and note.creation. Empty: none."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "skills": [
+    "./skills"
+  ],
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "accessToken",
+          "ownerKind": "capability",
+          "expected": "string"
+        },
+        {
+          "path": "webhook.clientSecret",
+          "ownerKind": "capability",
+          "expected": "string"
+        }
+      ]
+    }
+  },
+  "uiHints": {
+    "accessToken": {
+      "label": "Private app access token",
+      "sensitive": true,
+      "help": "HubSpot private app token. Store it as a SecretRef; never paste it into chat, git, or shell history."
+    },
+    "portalId": {
+      "label": "Portal ID",
+      "help": "Optional HubSpot portal ID. Digits only; used as operator context, not a second credential."
+    },
+    "timezone": {
+      "label": "Timezone",
+      "help": "IANA timezone for this portal. Optional; no regional default."
+    },
+    "webhook.clientSecret": {
+      "label": "Webhook client secret",
+      "sensitive": true,
+      "help": "The HubSpot app client secret that signs webhooks. Store it as a SecretRef."
+    },
+    "webhook.publicUrl": {
+      "label": "Webhook public origin",
+      "help": "The public HTTPS origin HubSpot calls; the receiver path is /hubspot/webhook."
+    },
+    "webhook.agentId": {
+      "label": "Follow-up agent",
+      "help": "The agent that reads each new call or note and makes HubSpot tasks."
+    },
+    "webhook.followUpPrompt": {
+      "label": "Call follow-up prompt",
+      "help": "Optional. The prompt the agent follows for each new call or note. Leave empty to use the built-in prompt."
+    },
+    "webhook.category": {
+      "label": "Legacy sidebar group",
+      "help": "Calls and notes now appear under Automations → HubSpot. This setting is ignored."
+    },
+    "webhook.wakeOn": {
+      "label": "Events that wake the agent",
+      "help": "Pick which HubSpot events start a follow-up. call.hs_call_summary = HubSpot's AI call summary is ready; note.creation = a new note; call.creation = a new call; call.hs_call_body = the rep's call notes change; call.hs_call_has_transcript = a transcript is ready. Leave unset for the summary and new notes."
+    }
+  },
+  "contracts": {
+    "tools": [
+      "hs_status",
+      "hs_contacts",
+      "hs_companies",
+      "hs_deals",
+      "hs_tickets",
+      "hs_notes",
+      "hs_tasks",
+      "hs_emails",
+      "hs_calls",
+      "hs_call_transcript",
+      "hs_meetings",
+      "hs_associations",
+      "hs_pipelines",
+      "hs_properties",
+      "hs_owners",
+      "hs_lists",
+      "hs_workflows",
+      "hs_objects"
+    ]
+  },
+  "toolMetadata": {
+    "hs_status": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_contacts": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_companies": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_deals": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_tickets": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_notes": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_tasks": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_emails": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_calls": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_call_transcript": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_meetings": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_associations": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_pipelines": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_properties": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_owners": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_lists": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_workflows": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    },
+    "hs_objects": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "@arcforgelabs/openclaw-fergus",
+  "version": "0.1.4",
+  "type": "module",
+  "scripts": {
+    "build": "python3 -I scripts/stage-release.py --build",
+    "test": "vitest run --config ./vitest.config.ts"
+  },
+  "files": [
+    "lib",
+    "openclaw.plugin.json",
+    "README.md",
+    "skills",
+    "assets/icon.png",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "openclaw": ">=2026.9.3"
+  },
+  "dependencies": {
+    "typebox": "^1.4.6"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "openclaw": "2026.12.1"
+  },
+  "openclaw": {
+    "extensions": [
+      "./lib/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.9.3",
+      "minGatewayVersion": "2026.9.3"
+    },
+    "build": {
+      "openclawVersion": "2026.12.1",
+      "pluginSdkVersion": "2026.12.1"
+    }
+  },
+  "description": "Community Fergus trades job-management integration for OpenClaw, with bundled CLI and skill. Not affiliated with Fergus.",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/fergus"
+  },
+  "bin": {
+    "fergus": "./lib/cli.js"
+  }
+}

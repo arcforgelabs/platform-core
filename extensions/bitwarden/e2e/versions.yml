@@ -1,0 +1,3 @@
+openclaw_gateway_version: 2026.12.17
+openclaw_gateway_bitwarden_files: [package.json, package-lock.json, tsconfig.json, openclaw.plugin.json, README.md, LICENSE, src, skills]
+openclaw_gateway_bitwarden_cli_version: "2026.11.1"

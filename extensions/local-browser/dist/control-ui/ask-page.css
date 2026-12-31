@@ -1,0 +1,897 @@
+.oc-ask-hint {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--border, #41444b);
+  border-radius: 10px;
+  background: var(--card, #1c1e24);
+  color: var(--text, #f1f2f5);
+  box-shadow: 0 5px 16px #0003;
+  font: 500 12px/1.4 system-ui;
+  pointer-events: none;
+}
+
+.oc-ask-hint[hidden] {
+  display: none;
+}
+
+.oc-ask-hint kbd {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--secondary, #33363e);
+  font: inherit;
+}
+
+.oc-ask-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  inline-size: max-content;
+  min-block-size: 34px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0 11px;
+  background: var(--secondary, #202229);
+  color: var(--text, #f1f2f5);
+  font: 500 13px system-ui;
+}
+
+.oc-ask-button-label {
+  white-space: nowrap;
+}
+
+.oc-ask-button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.oc-ask-button:enabled:hover {
+  border-color: var(--border, #41444b);
+}
+
+.oc-ask-button[aria-pressed="true"] {
+  background: var(--accent-glow, #34313b);
+}
+
+/* The host composer sizes generic image previews by percentage. Give the
+   annotation preview a definite grid area for WebKit to resolve those sizes. */
+.chat-attachment-thumb--browser-annotation .chat-browser-annotation-card__preview {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.chat-attachment-thumb--browser-annotation .chat-browser-annotation-card__preview img {
+  display: block;
+  object-fit: contain;
+}
+
+.bp-toolbar[data-oc-ask-toolbar] {
+  min-block-size: 49px;
+}
+
+.bp-toolbar[data-oc-ask-toolbar] .bp-toolbar-group .bp-icon {
+  min-inline-size: 30px;
+  min-block-size: 32px;
+}
+
+.bp-toolbar[data-oc-ask-toolbar] .bp-toolbar-location {
+  min-block-size: 34px;
+}
+
+.bp-toolbar[data-oc-ask-toolbar] [role="menuitem"]:is([data-value="annotate"], [data-value="inspect"]) {
+  display: none;
+}
+
+.oc-ask-layer {
+  position: absolute;
+  z-index: 5;
+  isolation: isolate;
+  overflow: hidden;
+  font: 13px/1.45 system-ui;
+  color: var(--text, #f1f2f5);
+  --oc-ask-accent: var(--accent, #ff5c5c);
+  --oc-ask-panel: var(--card, #1c1e24);
+  --oc-ask-line: color-mix(in srgb, currentColor 13%, transparent);
+  --oc-ask-soft: color-mix(in srgb, currentColor 6%, transparent);
+  --oc-ask-muted: color-mix(in srgb, currentColor 73%, transparent);
+}
+
+.oc-ask-layer [hidden] {
+  display: none;
+}
+
+.oc-ask-surface,
+.oc-ask-marks,
+.oc-ask-adjusted {
+  position: absolute;
+  inset: 0;
+}
+
+.oc-ask-adjusted {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.oc-ask-surface {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.oc-ask-surface[data-ask-pointer] {
+  cursor: none;
+}
+
+.oc-ask-surface[data-color-sampling] ~ .oc-ask-marks {
+  display: none;
+}
+
+.oc-ask-color-magnifier {
+  position: absolute;
+  z-index: 3;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--oc-ask-panel), 0 4px 16px #0007;
+}
+
+.oc-ask-color-magnifier canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.oc-ask-color-magnifier::after {
+  content: "";
+  position: absolute;
+  inset: 32px;
+  outline: 1px solid white;
+  box-shadow: 0 0 0 2px #151515;
+}
+
+.oc-ask-pointer {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  transform: translate(-3px, -20.5px) scale(var(--oc-ask-pointer-x, 1), var(--oc-ask-pointer-y, 1));
+  transform-origin: 3px 20.5px;
+  color: var(--oc-ask-accent);
+  filter: drop-shadow(0 2px 4px #0005);
+}
+
+.oc-ask-pointer--left {
+  --oc-ask-pointer-x: -1;
+}
+
+.oc-ask-pointer--below {
+  --oc-ask-pointer-y: -1;
+}
+
+.oc-ask-pointer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.oc-ask-pointer path {
+  fill: currentColor;
+  stroke: var(--oc-ask-panel);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+
+.oc-ask-pointer circle {
+  fill: var(--oc-ask-panel);
+}
+
+.oc-ask-marks,
+.oc-ask-outline,
+.oc-ask-mark {
+  pointer-events: none;
+}
+
+.oc-ask-outline,
+.oc-ask-mark {
+  position: absolute;
+  box-sizing: border-box;
+  inset: var(--mark-y) auto auto var(--mark-x);
+  width: var(--mark-width);
+  height: var(--mark-height);
+  border: 1px solid var(--oc-ask-accent);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oc-ask-accent) 27%, transparent);
+}
+
+.oc-ask-outline {
+  background: color-mix(in srgb, var(--oc-ask-accent) 10%, transparent);
+}
+
+.oc-ask-outline[data-kind="region"],
+.oc-ask-mark[data-area] {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.oc-ask-mark {
+  background: color-mix(in srgb, var(--oc-ask-accent) 5%, transparent);
+}
+
+.oc-ask-layer button {
+  min-block-size: 30px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 10px;
+  background: var(--oc-ask-soft);
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.oc-ask-layer button:hover:not(:disabled) {
+  border-color: var(--oc-ask-line);
+}
+
+.oc-ask-layer :is(button, textarea, input):focus-visible {
+  outline: 2px solid var(--oc-ask-accent);
+  outline-offset: 2px;
+}
+
+.oc-ask-layer button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.oc-ask-layer .oc-ask-quiet {
+  background: transparent;
+  color: var(--oc-ask-muted);
+}
+
+.oc-ask-layer .oc-ask-primary,
+.oc-ask-layer .oc-ask-badge {
+  background: var(--oc-ask-accent);
+  color: var(--accent-foreground, #101014);
+  font-weight: 600;
+}
+
+.oc-ask-marker-controls {
+  position: absolute;
+  pointer-events: auto;
+  width: 23px;
+  height: 23px;
+}
+
+.oc-ask-layer .oc-ask-badge {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  min-block-size: 23px;
+  height: 23px;
+  padding: 0;
+  border: 2px solid var(--oc-ask-panel);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0004;
+  font-size: 11px;
+}
+
+.oc-ask-layer .oc-ask-remove-marker {
+  position: absolute;
+  inset: 0 100% auto auto;
+  visibility: hidden;
+  width: 23px;
+  height: 23px;
+  min-block-size: 23px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--oc-ask-panel);
+  line-height: 1;
+}
+
+.oc-ask-marker-controls[data-remove-right] .oc-ask-remove-marker {
+  inset: 0 auto auto 100%;
+}
+
+.oc-ask-marker-controls:is(:hover, :focus-within) {
+  z-index: 1;
+}
+
+.oc-ask-marker-controls:is(:hover, :focus-within) .oc-ask-remove-marker {
+  visibility: visible;
+}
+
+.oc-ask-status {
+  position: absolute;
+  inset: auto 8px 8px;
+  justify-self: center;
+  max-width: calc(100% - 16px);
+  padding: 5px 9px;
+  border: 1px solid var(--oc-ask-line);
+  border-radius: 8px;
+  background: var(--oc-ask-panel);
+  color: var(--oc-ask-muted);
+  font-size: 12px;
+}
+
+.oc-ask-status:empty {
+  display: none;
+}
+
+.oc-ask-note {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  width: min(316px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  border: 1px solid var(--oc-ask-line);
+  border-radius: 16px;
+  background: var(--oc-ask-panel);
+  box-shadow: 0 2px 8px #0002, 0 8px 24px #0003;
+}
+
+.oc-ask-note:focus-within {
+  border-color: color-mix(in srgb, var(--oc-ask-accent) 40%, var(--oc-ask-line));
+}
+
+.oc-ask-note--adjust {
+  display: flex;
+  flex-direction: column;
+  width: min(364px, calc(100% - 16px));
+  overflow: auto;
+}
+
+.oc-ask-adjust-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 92px;
+}
+
+.oc-ask-adjust-grid {
+  display: grid;
+  gap: 7px;
+  min-height: 48px;
+  padding: 9px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.oc-ask-adjust-grid label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52%);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.oc-ask-adjust-grid input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  border: 1px solid var(--oc-ask-line);
+  border-radius: 9px;
+  padding: 6px 8px;
+  background: var(--oc-ask-soft);
+  color: inherit;
+  font: inherit;
+}
+
+.oc-ask-adjust-grid input:not([type="color"]) {
+  color: var(--text, #f1f2f5);
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-ask-adjust-grid input::placeholder {
+  color: var(--oc-ask-muted);
+  opacity: 1;
+}
+
+.oc-ask-color-controls {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  border: 1px solid var(--oc-ask-line);
+  border-radius: 9px;
+  background: var(--oc-ask-soft);
+}
+
+.oc-ask-color-controls input {
+  border: 0;
+  padding-inline: 2px;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+
+.oc-ask-color-controls input[type="color"] {
+  padding: 7px 3px 7px 6px;
+}
+
+.oc-ask-layer .oc-ask-color-sample {
+  min-block-size: 27px;
+}
+
+.oc-ask-measure {
+  position: relative;
+  display: block;
+}
+
+.oc-ask-measure input {
+  appearance: textfield;
+  padding-inline-end: 30px;
+}
+
+.oc-ask-measure input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.oc-ask-unit {
+  position: absolute;
+  inset: 0 9px 0 auto;
+  display: grid;
+  align-items: center;
+  color: var(--oc-ask-muted);
+  pointer-events: none;
+}
+
+.oc-ask-note-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: var(--oc-ask-soft);
+  font-weight: 600;
+}
+
+.oc-ask-target-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-ask-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--oc-ask-soft);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.oc-ask-comment-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  padding: 5px 6px;
+}
+
+.oc-ask-comment-line textarea {
+  align-self: flex-start;
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 32px;
+  border: 0;
+  padding: 7px 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 18px;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  resize: none;
+}
+
+.oc-ask-comment-line textarea:focus-visible {
+  outline: none;
+}
+
+.oc-ask-layer .oc-ask-icon:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.oc-ask-comment-line .oc-ask-adjust {
+  align-self: flex-start;
+}
+
+.oc-ask-icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.oc-ask-comment-line .oc-ask-adjust[aria-expanded="true"] {
+  background: var(--oc-ask-soft);
+  color: inherit;
+}
+
+.oc-ask-comment-line .oc-ask-confirm {
+  width: 32px;
+  min-block-size: 32px;
+  flex: none;
+  border-radius: 50%;
+  padding-inline: 0;
+}
+
+.oc-ask-comment-line--expanded .oc-ask-confirm {
+  display: none;
+}
+
+.oc-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 5px;
+  border-top: 1px solid var(--oc-ask-line);
+  padding: 6px 10px;
+}
+
+.oc-ask-actions .oc-ask-cancel {
+  border-color: var(--oc-ask-line);
+  border-radius: 999px;
+}
+
+.oc-ask-spacer {
+  flex: 1;
+}
+
+.oc-ask-error:empty {
+  display: none;
+}
+
+.oc-ask-error {
+  margin: 0 12px 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-ask-layer button {
+    transition: none;
+  }
+}
+
+.oc-handoff {
+  --oc-handoff-surface: color-mix(in srgb, var(--text, #f1f2f5) 14%, var(--bg-content, #18191d));
+  --oc-handoff-edge: color-mix(in srgb, var(--text, #f1f2f5) 10%, var(--oc-handoff-surface));
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  inline-size: min(100%, 360px);
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--oc-handoff-edge);
+  border-radius: 16px;
+  background: var(--oc-handoff-surface);
+  color: var(--text, #f1f2f5);
+  animation: oc-handoff-enter 240ms ease-out both;
+  transition: padding 180ms ease, border-radius 180ms ease;
+}
+
+.oc-handoff [hidden] {
+  display: none;
+}
+
+.chat-bubble[data-message-id^="plugin-view:"]:has(.oc-handoff-slot > .oc-handoff) .chat-text {
+  display: none;
+}
+
+.oc-handoff-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 180ms ease, opacity 140ms ease;
+}
+
+.oc-handoff-clip {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.oc-handoff[data-state="completed"] {
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.oc-handoff-completed,
+.oc-handoff[data-state="completed"] .oc-handoff-pending {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.oc-handoff[data-state="completed"] .oc-handoff-completed {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.oc-handoff-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 36px;
+  margin-block-end: 12px;
+  padding-inline: 4px 0;
+}
+
+.oc-handoff-icon {
+  /* The packaged Arc Forge icon in assets/icon.png. */
+  background-image: url("data:image/png;base64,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");
+  background-size: contain;
+  inline-size: 22px;
+  block-size: 22px;
+  flex: 0 0 22px;
+}
+
+.oc-handoff-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.oc-handoff-title, .oc-handoff-browser {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.oc-handoff-browser {
+  color: var(--muted, #bcbfc8);
+  font-size: 13px;
+}
+
+.oc-handoff-preview {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  aspect-ratio: 334 / 204;
+  border: 1px solid var(--border, #27292e);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg, #111117) 70%, #050507);
+}
+
+.oc-handoff-frame, .oc-handoff-placeholder {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.oc-handoff-frame {
+  object-fit: contain;
+  animation: oc-handoff-fade 180ms ease-out both;
+}
+
+.oc-handoff-placeholder {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 12px 16px 60px;
+  color: var(--muted, #bcbfc8);
+  font-size: 12px;
+}
+
+.oc-handoff-open {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: inherit;
+  background: linear-gradient(transparent 44%, rgb(0 0 0 / 45%));
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  animation: oc-handoff-fade 260ms ease-out both;
+}
+
+.oc-handoff-pill, .oc-handoff-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 13px;
+  border: 1px solid var(--border, #41444b);
+  border-radius: 999px;
+  background: var(--secondary, #292c33);
+  color: inherit;
+  font: 600 13px / 1.3 system-ui, sans-serif;
+  text-align: center;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.oc-handoff-pill {
+  min-block-size: 40px;
+  font-size: 14px;
+  border-color: var(--border, #303238);
+  background: var(--secondary, #191a1f);
+}
+
+.oc-handoff-open > .oc-handoff-pill {
+  inline-size: 100%;
+  animation: oc-handoff-slide 280ms ease-out both;
+}
+
+.oc-handoff-button {
+  min-block-size: 36px;
+  cursor: pointer;
+}
+
+.oc-handoff-skip {
+  min-block-size: 32px;
+  padding-inline: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted, #bcbfc8);
+  font-size: 12px;
+}
+
+.oc-handoff-open:hover:not(:disabled) .oc-handoff-pill,
+.oc-handoff-button:not(.oc-handoff-reopen):hover:not(:disabled) {
+  border-color: var(--oc-handoff-edge);
+  background: color-mix(in srgb, var(--text, #f1f2f5) 11%, var(--secondary, #191a1f));
+  color: var(--text, #f1f2f5);
+}
+
+.oc-handoff-button:focus-visible {
+  outline: 2px solid var(--ring, #ff8e8e);
+  outline-offset: 2px;
+}
+
+.oc-handoff-open:focus-visible {
+  outline: 2px solid var(--ring, #ff8e8e);
+  outline-offset: -3px;
+}
+
+.oc-handoff-open:disabled, .oc-handoff-button:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+.oc-handoff-manual {
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 4px 8px;
+  text-align: center;
+  animation: oc-handoff-fade 180ms ease-out both;
+}
+
+.oc-handoff-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.oc-handoff-instructions, .oc-handoff-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.oc-handoff-error:empty {
+  display: none;
+}
+
+.oc-handoff-reopen {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 46px;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+
+.oc-handoff-reopen .oc-handoff-title {
+  font-weight: 500;
+}
+
+.oc-handoff-reopen:not(.oc-handoff-static):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text, #f1f2f5) 7%, transparent);
+}
+
+.oc-handoff-reopen:focus-visible {
+  outline-offset: -2px;
+}
+
+.oc-handoff-static, .oc-handoff-reopen:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.oc-handoff-thumbnail {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: 0 0 60px;
+  block-size: 40px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg, #111117) 70%, #050507);
+}
+
+.oc-handoff-thumbnail canvas {
+  display: block;
+}
+
+.oc-handoff-arrow {
+  margin-inline: auto 7px;
+  color: var(--muted, #bcbfc8);
+  font-size: 17px;
+}
+
+.oc-handoff-arrow::before {
+  content: "↗";
+}
+
+@keyframes oc-handoff-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes oc-handoff-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes oc-handoff-slide {
+  from { transform: translateY(calc(100% + 12px)); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-handoff, .oc-handoff * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

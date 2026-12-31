@@ -1,0 +1,56 @@
+{
+  "name": "@arcforgelabs/openclaw-bitwarden-autofill",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "plugin:build": "npm run build && openclaw plugins build --entry ./lib/index.js && node ./scripts/augment-manifest.mjs",
+    "plugin:validate": "npm run plugin:build && openclaw plugins validate --entry ./lib/index.js",
+    "test": "vitest run --config ./vitest.config.ts"
+  },
+  "files": [
+    "lib",
+    "openclaw.plugin.json",
+    "README.md",
+    "skills",
+    "LICENSE",
+    "src",
+    "scripts",
+    "tsconfig.json",
+    "vitest.config.ts"
+  ],
+  "peerDependencies": {
+    "openclaw": ">=2026.9.3"
+  },
+  "dependencies": {
+    "typebox": "^1.4.6"
+  },
+  "devDependencies": {
+    "openclaw": "2026.11.10-beta.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./lib/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.9.3",
+      "minGatewayVersion": "2026.9.3"
+    },
+    "build": {
+      "openclawVersion": "2026.11.10-beta.1",
+      "pluginSdkVersion": "2026.11.10-beta.1"
+    }
+  },
+  "description": "Community OpenClaw plugin: the agent signs in to a website with a Bitwarden login and never sees the password.",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/bitwarden"
+  }
+}

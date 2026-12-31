@@ -1,0 +1,197 @@
+---
+- name: Build the recommended settings
+  ansible.builtin.set_fact:
+    openclaw_gateway_recommended_setup: "{{ lookup('ansible.builtin.template', 'recommended-setup.json.j2') | from_json }}"
+
+- name: Read the current config
+  ansible.builtin.slurp:
+    src: "{{ openclaw_gateway_home }}/.openclaw/openclaw.json"
+  register: openclaw_gateway_config_raw
+
+- name: Check for a pending first display name
+  ansible.builtin.stat:
+    path: "{{ openclaw_gateway_home }}/.arcforge-name-pending"
+    get_checksum: false
+  register: openclaw_gateway_name_pending
+  when: openclaw_gateway_profile == 'customer'
+
+- name: Give a newly onboarded customer agent its display name
+  vars:
+    initial: "{{ openclaw_gateway_config_raw.content | b64decode | from_json }}"
+    primary: "{{ (initial.agents.entries | default({}))[openclaw_gateway_agent_id] | default({}) }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ openclaw_gateway_cli + ['agents', 'set-identity', '--agent', openclaw_gateway_agent_id,
+         '--name=' ~ openclaw_gateway_identity.agent_name] }}
+  become: true
+  become_user: "{{ openclaw_gateway_user }}"
+  environment: "{{ openclaw_gateway_env }}"
+  when:
+    - openclaw_gateway_profile == 'customer'
+    - openclaw_gateway_name_pending.stat.exists
+    - openclaw_gateway_agent_id == 'main'
+    - openclaw_gateway_imported_agent.content | default('') | b64decode | trim is not match('^[a-z0-9][a-z0-9_-]{0,63}$')
+    - initial.gateway.auth.mode | default('') == 'token'
+    - (primary.identity | default({})).name is not defined
+    - primary.name | default('main') == 'main'
+  register: openclaw_gateway_identity_seed
+
+- name: Re-read the config after setting the display name
+  ansible.builtin.slurp:
+    src: "{{ openclaw_gateway_home }}/.openclaw/openclaw.json"
+  register: openclaw_gateway_seeded_raw
+  when: openclaw_gateway_identity_seed is changed
+  no_log: true
+
+- name: Use the stock CLI's resulting config
+  ansible.builtin.set_fact:
+    openclaw_gateway_config_raw: "{{ openclaw_gateway_seeded_raw }}"
+  when: openclaw_gateway_seeded_raw.content is defined
+  no_log: true
+
+- name: Recommend native OpenClaw automatic updates during customer onboarding
+  ansible.builtin.set_fact:
+    openclaw_gateway_recommended_setup: >-
+      {{ openclaw_gateway_recommended_setup
+         | combine({'update': {'checkOnStart': true, 'auto': {'enabled': true}}}, recursive=true) }}
+  when:
+    - openclaw_gateway_profile == 'customer'
+    - openclaw_gateway_new_box | default(false) | bool or openclaw_gateway_name_pending.stat.exists
+    - openclaw_gateway_archive_action | default('') != 'archive-restore'
+    - openclaw_gateway_imported_agent.content | default('') | b64decode | trim == ''
+
+- name: Note whether this is the box's first setup
+  vars:
+    now: "{{ openclaw_gateway_config_raw.content | b64decode | from_json }}"
+  ansible.builtin.set_fact:
+    openclaw_gateway_first_setup: >-
+      {{ openclaw_gateway_new_box | default(false) | bool
+         or now.gateway.auth.mode | default('') != 'trusted-proxy' }}
+
+- name: Merge the recommended settings into it
+  ansible.builtin.set_fact:
+    openclaw_gateway_config_now: "{{ openclaw_gateway_config_raw.content | b64decode | from_json }}"
+    openclaw_gateway_box_settings: >-
+      {%- set now = openclaw_gateway_config_raw.content | b64decode | from_json -%}
+      {%- set rec = openclaw_gateway_recommended_setup -%}
+      {# Preserve the old baseline outside the pilot, including on repeat runs. #}
+      {%- set docker = now.agents.defaults.sandbox.docker | default({}) -%}
+      {%- set pilot = openclaw_gateway_seed_existing_sandbox_tools | default(false) | bool -%}
+      {%- if not openclaw_gateway_first_setup and not pilot -%}
+      {%- if docker.image | default('openclaw-sandbox:bookworm-slim') == 'openclaw-sandbox:bookworm-slim' -%}
+      {%- set rec = rec | combine({'agents': {'defaults': {'sandbox': {'docker': {'image': 'openclaw-sandbox:bookworm-slim'}}}}}, recursive=true) -%}
+      {%- endif -%}
+      {%- if not openclaw_gateway_limited_access | default(false) | bool -%}
+      {%- set rec = rec | combine({'agents': {'defaults': {'sandbox': {'docker': {'network': 'none'}}}}}, recursive=true) -%}
+      {%- endif -%}
+      {%- set rec = rec | combine({'tools': rec.tools | dict2items | rejectattr('key', 'equalto', 'profile') | items2dict}) -%}
+      {%- set rec = rec | combine({'plugins': {'entries': {'skill-workshop': {'config': {'autonomous': {'mode': 'off'}}}}}}, recursive=true) -%}
+      {%- elif pilot and docker.network | default('') == 'none' and docker.image | default('') == 'openclaw-sandbox:bookworm-slim' and now.agents.defaults.sandbox.backend | default('docker') == 'docker' -%}
+      {%- set now = now | combine({'agents': {'defaults': {'sandbox': {'docker': {'network': 'arc-sandbox-web'}}}}}, recursive=true) -%}
+      {%- endif -%}
+      {%- set moved = (((now.plugins | default({}, true)).entries | default({}, true))['skill-workshop'] | default({}, true)).config | default({}, true) -%}
+      {%- if moved.autonomous is defined and (rec.skills | default({})).workshop is defined -%}
+      {%- set skills = rec.skills | dict2items | rejectattr('key', 'equalto', 'workshop') | items2dict -%}
+      {%- set rec = rec | combine({'skills': skills}) -%}
+      {%- endif -%}
+      {{ now | box_settings_merge(rec, openclaw_gateway_enforced_settings,
+           {'limited_access': openclaw_gateway_limited_access | default(false) | bool,
+            'model_plan': (openclaw_gateway_customer | default({})).model_default | default('own') == 'plan',
+            'internal': openclaw_gateway_profile != 'customer'},
+           openclaw_gateway_seed_whole, openclaw_gateway_removed_settings)
+         | box_browser_defaults(now, openclaw_gateway_first_setup | bool,
+           openclaw_gateway_seed_existing_sandbox_browser | default(false) | bool) }}
+
+- name: Take the merged config
+  ansible.builtin.set_fact:
+    openclaw_gateway_config_want: "{{ openclaw_gateway_box_settings.config }}"
+
+- name: Provision the approved agent maintenance tool
+  when:
+    - openclaw_gateway_profile == 'customer'
+    - openclaw_gateway_isolated | default(false) | bool
+    - >-
+      openclaw_gateway_first_setup | bool or
+      '/opt/arcforge-agent-maintenance' in (openclaw_gateway_config_want.plugins.load.paths | default([]))
+  block:
+    - name: Select Maintenance for the installed OpenClaw without upgrading core
+      ansible.builtin.set_fact:
+        maintenance_public: >-
+          {{ 'agent-maintenance' in (catalog | managed_plugin_targets(openclaw_gateway_running_version.stdout)) }}
+      vars:
+        catalog:
+          agent-maintenance:
+            releases:
+              '1.1.0': '2026.12.22'
+
+    - name: Install the verified ClawHub release with the managed repair policy
+      ansible.builtin.include_tasks:
+        file: maintenance-release.yml
+        apply:
+          tags: [config]
+      when: maintenance_public | bool
+
+    - name: Record whether this run needs to activate the new Maintenance package
+      ansible.builtin.set_fact:
+        maintenance_changed: >-
+          {{ maintenance_adapter is changed or maintenance_policy is changed
+             or maintenance_payload is changed }}
+      when: maintenance_public | bool and not ansible_check_mode
+
+    - name: Keep the original maintenance tool on older gateways
+      register: maintenance_legacy
+      when: not (maintenance_public | bool)
+      ansible.builtin.copy:
+        src: agent-maintenance/
+        dest: /opt/arcforge-agent-maintenance/
+        owner: root
+        group: root
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: Preserve existing plugin paths and apply the initial maintenance setting
+      ansible.builtin.set_fact:
+        openclaw_gateway_config_want: >-
+          {{ want | combine({'plugins': extra | combine({
+             'load': {'paths': (paths + ['/opt/arcforge-agent-maintenance']) | unique | list},
+             'entries': {'agent-maintenance': {'enabled': true}}
+          })}, recursive=true) }}
+      vars:
+        extra: >-
+          {{ {'allow': (allowed + ['agent-maintenance']) | unique | list} if allowed else {} }}
+        allowed: "{{ openclaw_gateway_config_want.plugins.allow | default([]) }}"
+        want: "{{ openclaw_gateway_config_want }}"
+        paths: "{{ want.plugins.load.paths | default([]) }}"
+      when:
+        - openclaw_gateway_first_setup | bool
+        - "'agent-maintenance' not in (openclaw_gateway_config_want.plugins.entries | default({}))"
+
+- name: Include Model Notes on new customer gateways
+  ansible.builtin.include_tasks:
+    file: model-notes.yml
+    apply:
+      tags: [config]
+  when: openclaw_gateway_running_version.stdout is defined
+
+- name: Enforced settings put back
+  ansible.builtin.debug:
+    msg: "{{ openclaw_gateway_box_settings.reset if openclaw_gateway_box_settings.reset | length > 0 else 'none' }}"
+
+- name: An existing box keeps its own Browser Relay auth setting
+  ansible.builtin.set_fact:
+    openclaw_gateway_config_want: >-
+      {%- set want = openclaw_gateway_config_want -%}
+      {%- set relay = want.browser.extensionRelay | dict2items | rejectattr('key', 'equalto', 'allowLegacyAuth') | items2dict -%}
+      {%- set browser = want.browser | dict2items | rejectattr('key', 'equalto', 'extensionRelay') | items2dict -%}
+      {{ want | combine({'browser': browser | combine({'extensionRelay': relay} if relay else {})}) }}
+  when:
+    - not (openclaw_gateway_first_setup | bool)
+    - ((openclaw_gateway_config_now.browser | default({})).extensionRelay | default({})).allowLegacyAuth is not defined
+    - ((openclaw_gateway_config_want.browser | default({})).extensionRelay | default({})).allowLegacyAuth is defined
+
+- name: Default decisions to Luna on boxes with ClawRouter access
+  ansible.builtin.set_fact:
+    openclaw_gateway_config_want: "{{ openclaw_gateway_config_want | combine({'agents': {'defaults': {'decisionModel': 'clawrouter/openai/gpt-6-luna'}}}, recursive=True) }}"
+  when:
+    - openclaw_gateway_has_clawrouter_key | default(false) | bool
+    - openclaw_gateway_config_want.agents.defaults.decisionModel is not defined

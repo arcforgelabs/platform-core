@@ -1,0 +1,31 @@
+{
+  "name": "@arcforgelabs/openclaw-coordinator",
+  "version": "0.1.0",
+  "description": "Wake an opted-in OpenClaw coordinator when a tracked worker run settles.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/coordinator"
+  },
+  "scripts": {
+    "test": "node --test test/coordinator.test.js",
+    "build": "node --check index.js && node --check coordinator.js"
+  },
+  "files": ["index.js", "coordinator.js", "openclaw.plugin.json", "README.md"],
+  "peerDependencies": { "openclaw": ">=2026.11.10-beta.1" },
+  "peerDependenciesMeta": { "openclaw": { "optional": true } },
+  "openclaw": {
+    "extensions": ["./index.js"],
+    "compat": {
+      "pluginApi": ">=2026.11.10-beta.1",
+      "minGatewayVersion": "2026.11.10-beta.1"
+    },
+    "build": {
+      "openclawVersion": "2026.11.10-beta.1",
+      "pluginSdkVersion": "2026.11.10-beta.1"
+    }
+  }
+}

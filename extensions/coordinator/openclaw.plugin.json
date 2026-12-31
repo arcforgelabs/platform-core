@@ -1,0 +1,32 @@
+{
+  "id": "arcforgelabs-coordinator",
+  "name": "Coordinator",
+  "description": "Wake one existing coordinator when an opted-in worker run settles.",
+  "activation": { "onStartup": true },
+  "enabledByDefault": false,
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "coordinator": { "$ref": "#/$defs/session" },
+      "workers": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/session" }
+      }
+    },
+    "$defs": {
+      "session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sessionKey", "sessionId"],
+        "properties": {
+          "sessionKey": { "type": "string", "maxLength": 256, "pattern": "^agent:[a-z0-9][a-z0-9_-]*:dashboard:[a-z0-9][a-z0-9_-]*$" },
+          "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" }
+        }
+      }
+    }
+  }
+}

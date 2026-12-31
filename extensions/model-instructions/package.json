@@ -1,0 +1,51 @@
+{
+  "name": "@arcforgelabs/model-notes",
+  "description": "Add local Ollama provider and model instructions for a selected OpenClaw agent.",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform.git",
+    "directory": "extensions/model-instructions"
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "picker.mjs",
+    "cli-input.mjs",
+    "openclaw.plugin.json",
+    "LICENSE",
+    "README.md",
+    "PROVENANCE.json"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.20"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.mjs"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.20",
+      "minGatewayVersion": "2026.12.20"
+    },
+    "build": {
+      "openclawVersion": "2026.12.20",
+      "pluginSdkVersion": "2026.12.20"
+    }
+  }
+}

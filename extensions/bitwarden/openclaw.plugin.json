@@ -1,0 +1,291 @@
+{
+  "id": "arcforgelabs-bitwarden-autofill",
+  "name": "Bitwarden Autofill by Arc Forge",
+  "description": "Community plugin: the agent signs in to a website with a Bitwarden login and never sees the password. Arc Forge Labs maintains it. This plugin is not affiliated with or endorsed by Bitwarden, Inc.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "anyOf": [
+          {
+            "type": "string",
+            "const": "agent-access"
+          },
+          {
+            "type": "string",
+            "const": "member"
+          }
+        ],
+        "description": "agent-access (default): the owner approves each login in Bitwarden Agent Access. member: the claw's own Bitwarden member reads a shared collection, for unattended jobs."
+      },
+      "approval": {
+        "anyOf": [
+          {
+            "type": "string",
+            "const": "ask"
+          },
+          {
+            "type": "string",
+            "const": "off"
+          }
+        ],
+        "description": "ask: show an Approve or Deny card in OpenClaw before each fill. Default ask in member mode, off in agent-access mode (Agent Access asks itself)."
+      },
+      "cdpUrl": {
+        "type": "string",
+        "description": "DevTools address of the managed browser profile. Loopback only. Default http://127.0.0.1:18800."
+      },
+      "agentAccess": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Path of the aac command. Default aac."
+          },
+          "relayUrl": {
+            "type": "string",
+            "pattern": "^wss://",
+            "description": "Optional Agent Access relay. Default is the aac default."
+          }
+        },
+        "additionalProperties": false
+      },
+      "member": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Path of the bw command. Default bw."
+          },
+          "serverUrl": {
+            "type": "string",
+            "pattern": "^https://",
+            "description": "Bitwarden server for a self-hosted or EU vault."
+          },
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "source",
+                  "provider",
+                  "id"
+                ],
+                "properties": {
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "env"
+                      },
+                      {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      {
+                        "type": "string",
+                        "const": "exec"
+                      },
+                      {
+                        "type": "string",
+                        "const": "store"
+                      }
+                    ]
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "description": "The claw member's personal API key client_id. Use a SecretRef."
+          },
+          "clientSecret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "source",
+                  "provider",
+                  "id"
+                ],
+                "properties": {
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "env"
+                      },
+                      {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      {
+                        "type": "string",
+                        "const": "exec"
+                      },
+                      {
+                        "type": "string",
+                        "const": "store"
+                      }
+                    ]
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "description": "The claw member's personal API key client_secret. Use a SecretRef."
+          },
+          "masterPassword": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "required": [
+                  "source",
+                  "provider",
+                  "id"
+                ],
+                "properties": {
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "env"
+                      },
+                      {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      {
+                        "type": "string",
+                        "const": "exec"
+                      },
+                      {
+                        "type": "string",
+                        "const": "store"
+                      }
+                    ]
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "description": "The claw member's master password. Use a SecretRef."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "skills": [
+    "./skills"
+  ],
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "member.clientId",
+          "ownerKind": "capability",
+          "expected": "string"
+        },
+        {
+          "path": "member.clientSecret",
+          "ownerKind": "capability",
+          "expected": "string"
+        },
+        {
+          "path": "member.masterPassword",
+          "ownerKind": "capability",
+          "expected": "string"
+        }
+      ]
+    }
+  },
+  "uiHints": {
+    "mode": {
+      "label": "Approval mode",
+      "help": "agent-access: the owner approves each login on their computer. member: the claw's own Bitwarden member, for unattended jobs."
+    },
+    "cdpUrl": {
+      "label": "Browser DevTools address",
+      "help": "The managed browser profile on this box. Loopback only."
+    },
+    "agentAccess.command": {
+      "label": "aac command",
+      "help": "Path of the Bitwarden Agent Access CLI."
+    },
+    "agentAccess.relayUrl": {
+      "label": "Agent Access relay",
+      "help": "Optional wss:// relay. Leave empty for the aac default."
+    },
+    "member.command": {
+      "label": "bw command",
+      "help": "Path of the Bitwarden CLI."
+    },
+    "member.serverUrl": {
+      "label": "Bitwarden server",
+      "help": "Optional https:// server for an EU or self-hosted vault."
+    },
+    "member.clientId": {
+      "label": "Member API client_id",
+      "sensitive": true,
+      "help": "Store it as a SecretRef."
+    },
+    "member.clientSecret": {
+      "label": "Member API client_secret",
+      "sensitive": true,
+      "help": "Store it as a SecretRef."
+    },
+    "member.masterPassword": {
+      "label": "Member master password",
+      "sensitive": true,
+      "help": "Store it as a SecretRef. Never paste it into chat."
+    }
+  },
+  "contracts": {
+    "tools": [
+      "bitwarden_autofill"
+    ]
+  },
+  "toolMetadata": {
+    "bitwarden_autofill": {
+      "profiles": [
+        "coding",
+        "messaging"
+      ]
+    }
+  }
+}

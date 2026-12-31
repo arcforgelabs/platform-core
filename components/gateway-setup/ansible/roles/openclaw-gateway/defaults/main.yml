@@ -1,0 +1,128 @@
+openclaw_gateway_version: 2026.12.17
+openclaw_gateway_user: openclaw
+openclaw_gateway_home: /home/openclaw
+openclaw_gateway_sandbox_image: arc-sandbox:bookworm-tools-v1
+openclaw_gateway_sandbox_browser_image: openclaw-sandbox-browser:platform-2026.12.1
+openclaw_gateway_dreaming_timezone: Australia/Adelaide
+openclaw_gateway_backup_prefix: '{{ (openclaw_gateway_customer | default({})).backup_prefix | default(''openclaw'') }}'
+openclaw_gateway_clawrouter_url: https://clawrouter.example.com
+openclaw_gateway_clawrouter_model: openai/gpt-6-luna
+openclaw_gateway_has_clawrouter_key: false
+openclaw_gateway_clawrouter_audio: true
+openclaw_gateway_meeting_capture: '{{ (openclaw_gateway_customer | default({})).meeting_capture | default(false) | bool }}'
+openclaw_gateway_meeting_plugins:
+- zoom-meetings
+- teams-meetings
+- google-meet
+openclaw_gateway_box_stats: "{{ openclaw_gateway_profile | default('customer') == 'customer'\n   and (openclaw_gateway_customer | default({})).box_status | default(true) is sameas true\n   and (openclaw_gateway_customer | default({})).box_stats | default(true) is sameas true }}"
+openclaw_gateway_stock_plugins: "{{ ['parallel'] + (openclaw_gateway_meeting_plugins if openclaw_gateway_meeting_capture | bool else [])\n   + (['diagnostics-otel'] if openclaw_gateway_box_stats | bool else []) }}"
+openclaw_gateway_isolated: false
+openclaw_gateway_desktop: '{{ not (openclaw_gateway_isolated | bool) and (openclaw_gateway_customer | default({})).desktop | default(true) | bool }}'
+openclaw_gateway_desktop_display: 1
+openclaw_gateway_desktop_port: 5900
+openclaw_gateway_desktop_dir: '{{ openclaw_gateway_home }}/.arcforge/desktop'
+openclaw_gateway_chrome_path: /usr/bin/google-chrome-stable
+openclaw_gateway_limited_access: "{{ not (openclaw_gateway_isolated | bool) and (openclaw_gateway_customer | default({})).access | default('') == 'limited'\n   and (openclaw_gateway_customer | default({})).login | default('') == 'arcforge'\n   and openclaw_gateway_profile | default('customer') == 'customer' }}"
+openclaw_gateway_hubspot: '{{ (openclaw_gateway_customer | default({})).hubspot | default(false) | bool }}'
+openclaw_gateway_bitwarden: '{{ (openclaw_gateway_customer | default({})).bitwarden | default(false) | bool }}'
+openclaw_gateway_bitwarden_cli_version: 2026.11.1
+openclaw_gateway_bitwarden_cli_prefix: '{{ openclaw_gateway_home }}/.arcforge/bitwarden-cli'
+openclaw_gateway_enforced_settings:
+- path: gateway.auth
+  reason: Sign-in through Cloudflare Access only; the box user list and administrators come from Keycloak.
+- path: gateway.trustedProxies
+  reason: Only the tunnel on this box may pass a signed-in person.
+- path: gateway.mode
+  reason: The Gateway runs on this box, not as a remote client.
+- path: gateway.bind
+  reason: Loopback only; the tunnel is the only way in.
+- path: gateway.publicOrigin
+  reason: The address the tunnel and Cloudflare Access serve.
+- path: mcp.apps.sandboxOrigin
+  reason: The widget host on the tunnel.
+- path: mcp.apps.sandboxPort
+  reason: The loopback port the tunnel sends the widget host to.
+- path: gateway.roles.default
+  reason: The role a listed person starts with.
+- path: gateway.roles.definitions.observer
+  reason: What an observer can see and do.
+- path: gateway.roles.definitions.member
+  reason: What a member can do; members cannot change settings.
+- path: gateway.roles.definitions.administrator
+  reason: Owners and administrators manage the box.
+- path: agents.defaults.sandbox.docker.image
+  reason: The sandbox image this role builds on the box (activate.yml).
+- path: browser.executablePath
+  reason: The Chrome this role installs for meeting capture.
+- path: secrets.providers.main
+  reason: The box keys file outside the state folder, so no backup takes it.
+- path: models.providers.clawrouter.baseUrl
+  reason: The router address.
+- path: models.providers.clawrouter.apiKey
+  reason: Reference to this box's router key.
+- path: storage.locations.offsite
+  reason: This box's backup bucket, its key and its passphrase.
+- path: plugins.entries.arcforgelabs-hubspot.config.accessToken
+  reason: Reference to the HubSpot token the box admin typed.
+- path: plugins.entries.arcforgelabs-hubspot.config.webhook.clientSecret
+  reason: Reference to the HubSpot webhook secret the box admin typed.
+- path: plugins.entries.arcforgelabs-hubspot.config.webhook.publicUrl
+  reason: The hooks host on this box's tunnel.
+- path: plugins.entries.arcforgelabs-bitwarden-autofill.config.member.command
+  reason: The bw CLI this role installs.
+- path: plugins.entries.arcforgelabs-bitwarden-autofill.config.member.clientId
+  reason: Reference to the claw member API key id the box admin typed.
+- path: plugins.entries.arcforgelabs-bitwarden-autofill.config.member.clientSecret
+  reason: Reference to the claw member API key secret the box admin typed.
+- path: plugins.entries.arcforgelabs-bitwarden-autofill.config.member.masterPassword
+  reason: Reference to the claw member master password the box admin typed.
+- path: plugins.entries.voice-call.config.provider
+  reason: The phone number runs on this box's Twilio sub-account.
+- path: plugins.entries.voice-call.config.twilio
+  reason: This box's Twilio sub-account and the reference to its token.
+- path: plugins.entries.voice-call.config.serve
+  reason: The loopback port the voice host on the tunnel sends to.
+- path: plugins.entries.voice-call.config.publicUrl
+  reason: Twilio signatures are checked against this address.
+- path: plugins.entries.voice-call.config.webhookSecurity
+  reason: Only the voice host on this box's tunnel.
+- path: plugins.entries.voice-call.config.fromNumber
+  reason: The number bought for this box.
+- path: diagnostics.enabled
+  reason: Box stats for Arc Forge support need the diagnostic events on.
+- path: diagnostics.otel
+  reason: Metrics only, to Alloy on this box; traces, logs and content capture stay off.
+- path: plugins.entries.diagnostics-otel.enabled
+  reason: The stock plugin that sends the box stats to Alloy on this box.
+- path: update.channel
+  reason: The release channel the box's plan sets.
+- path: worktreeRoot
+  reason: The team worktree disk this role mounts.
+- path: agents.defaults.sandbox.mode
+  reason: Limited Access sets the sandbox by role.
+  when: limited_access
+- path: agents.defaults.sandbox.docker.network
+  reason: Sandboxed chats under Limited Access have internet.
+  when: limited_access
+- path: agents.defaults.model
+  reason: The box chats through the router with the plan's default model.
+  when: model_plan
+- path: gateway.roles
+  reason: Internal role policy is the reviewed roster, with no old grants kept.
+  when: internal
+- path: memory
+  reason: Internal memory scope is fixed (platform#791).
+  when: internal
+openclaw_gateway_removed_settings:
+- path: plugins.entries.voice-call.config.skipSignatureVerification
+  reason: Twilio signatures are always checked.
+openclaw_gateway_seed_whole:
+- tools.media
+- tools.web.search
+- agents.defaults.model
+- agents.defaults.sandbox.browser
+- desktop.host
+openclaw_gateway_profile: customer
+openclaw_gateway_team_storage: '{{ openclaw_gateway_profile == ''team'' or (openclaw_gateway_customer | default({})).build | default(''standard'') in [''team-server'', ''team-cloud''] }}'
+openclaw_gateway_update_channel: ''
+openclaw_gateway_upgrade_plugins: false

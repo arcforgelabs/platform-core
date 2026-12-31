@@ -1,0 +1,284 @@
+{
+  "id": "arcforgelabs-fergus",
+  "name": "Fergus by Arc Forge",
+  "description": "Community Fergus trades job-management tools: jobs, quotes, calendar, customers, stock, and more. Not affiliated with Fergus.",
+  "version": "0.1.4",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "apiToken": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "provider",
+              "id"
+            ],
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "env"
+                  },
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "exec"
+                  },
+                  {
+                    "type": "string",
+                    "const": "store"
+                  }
+                ]
+              },
+              "provider": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ],
+        "description": "Fergus company Personal Access Token. Prefer a host-managed SecretRef including source store."
+      },
+      "companyId": {
+        "type": "string",
+        "description": "Optional company guid from GET /company. Verified on fergus_status when set."
+      },
+      "maxRequestsPerMinute": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Local governor cap. Default 80, hard-capped at the vendor 100/min company budget."
+      },
+      "timezone": {
+        "type": "string",
+        "description": "Optional IANA timezone; no regional default."
+      }
+    },
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "skills": [
+    "./skills"
+  ],
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "apiToken",
+          "ownerKind": "capability",
+          "expected": "string"
+        }
+      ]
+    }
+  },
+  "configGroups": [
+    {
+      "id": "connection",
+      "title": "Connection",
+      "order": 10,
+      "properties": ["apiToken"]
+    },
+    {
+      "id": "advanced",
+      "title": "Advanced",
+      "order": 20,
+      "properties": ["companyId", "maxRequestsPerMinute", "timezone"]
+    }
+  ],
+  "uiHints": {
+    "apiToken": {
+      "label": "Fergus Personal Access Token",
+      "sensitive": true,
+      "help": "Company Personal Access Token from Fergus account settings. Save it in Settings → Secrets, then link the stored secret here. Never paste the token into chat."
+    },
+    "companyId": {
+      "advanced": true,
+      "label": "Company ID",
+      "help": "Optional company guid from GET /company. When set, fergus_status verifies it matches the token's company."
+    },
+    "maxRequestsPerMinute": {
+      "advanced": true,
+      "label": "Max requests per minute",
+      "help": "Local governor cap. Default 80, hard-capped at Fergus's 100 requests per minute per company."
+    },
+    "timezone": {
+      "advanced": true,
+      "label": "Timezone",
+      "help": "IANA timezone for this company. Optional; no regional default. Use timestamps with explicit UTC offsets."
+    }
+  },
+  "contracts": {
+    "tools": [
+      "fergus_status",
+      "fergus_jobs",
+      "fergus_quotes",
+      "fergus_calendar",
+      "fergus_customers",
+      "fergus_sites",
+      "fergus_contacts",
+      "fergus_users",
+      "fergus_notes",
+      "fergus_tasks",
+      "fergus_files",
+      "fergus_enquiries",
+      "fergus_invoices",
+      "fergus_time",
+      "fergus_stock",
+      "fergus_pricebooks",
+      "fergus_favourites"
+    ]
+  },
+  "toolMetadata": {
+    "fergus_status": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": true,
+      "sideEffecting": false
+    },
+    "fergus_jobs": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_quotes": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_calendar": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_customers": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_sites": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_contacts": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_users": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_notes": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_tasks": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_files": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_enquiries": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_invoices": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_time": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_stock": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_pricebooks": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    },
+    "fergus_favourites": {
+      "profiles": [
+        "coding",
+        "full"
+      ],
+      "replaySafe": false,
+      "sideEffecting": true
+    }
+  }
+}

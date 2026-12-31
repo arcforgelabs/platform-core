@@ -1,0 +1,329 @@
+{#- The recommended setup (New Customer Gateway, phase 5). Only stock settings;
+    every secret is a file SecretRef into ~/.arcforge/secrets.json, outside
+    the state folder so no backup takes it (platform#1052). -#}
+{%- set c = openclaw_gateway_identity -%}
+{%- set agent_id = openclaw_gateway_agent_id -%}
+{%- set main_ref = {'source': 'file', 'provider': 'main'} -%}
+{%- set trusted_proxy = {
+  'userHeader': 'cf-access-authenticated-user-email',
+  'requiredHeaders': ['cf-access-jwt-assertion'],
+  'allowLoopback': true,
+  'deviceAutoApprove': {
+    'enabled': true,
+    'scopes': ['operator.read', 'operator.write', 'operator.approvals', 'operator.questions'],
+  },
+} -%}
+{%- if c.staff.emails | default([]) | length > 0 -%}
+{%- set _ = trusted_proxy.update({'allowUsers': c.staff.emails}) -%}
+{%- endif -%}
+{#- An Arc Forge sign-in box (customers/README.md, version 2): allowUsers is
+    exactly the box's user list from Keycloak, so every listed person may use
+    the box and everyone else of the account is refused here. Box
+    administrators get operator.admin like Arc Forge support. -#}
+{%- set box_users = openclaw_gateway_box_users | default({}) -%}
+{%- set arcforge_box = openclaw_gateway_profile | default('customer') == 'customer' and c.login | default('') == 'arcforge' -%}
+{%- set box_admins = box_users.administrators | default([]) | map('lower') | unique | list -%}
+{%- if arcforge_box -%}
+{%- set box_allow = (box_users.users | default([]) | map('lower') | list + box_admins) | unique | sort -%}
+{#- An empty allowUsers lets in everyone; a box with no users is closed. -#}
+{%- set _ = trusted_proxy.update({'allowUsers': box_allow or ['no-box-user@closed.invalid']}) -%}
+{%- endif -%}
+{%- set setup = {
+  'secrets': {'providers': {'main': {'source': 'file', 'path': '~/.arcforge/secrets.json', 'mode': 'json'}}},
+  'gateway': {
+    'mode': 'local',
+    'bind': 'loopback',
+    'publicOrigin': 'https://' ~ openclaw_gateway_hostname,
+    'trustedProxies': ['127.0.0.1', '::1'],
+    'auth': {
+      'mode': 'trusted-proxy',
+      'password': main_ref | combine({'id': '/gateway/password'}),
+      'identityScopes': {c.support_email: ['operator.admin']},
+      'trustedProxy': trusted_proxy,
+    },
+    'roles': {
+      'default': 'observer',
+      'definitions': {
+        'observer': {'sessions': {'others': 'view'}, 'agents': [], 'scopes': ['operator.read']},
+        'member': {'sessions': {'others': 'write'}, 'agents': [agent_id], 'scopes': ['operator.read', 'operator.write', 'operator.approvals', 'operator.questions']},
+        'administrator': {'sessions': {'others': 'write'}, 'agents': '*', 'scopes': ['operator.admin']},
+      },
+    },
+  },
+  'mcp': {'sessionIdleTtlMs': 600000, 'apps': {'sandboxOrigin': 'https://' ~ openclaw_gateway_widget_hostname, 'sandboxPort': 18790}},
+  'agents': {'defaults': {'sandbox': {
+    'mode': 'all', 'backend': 'docker', 'scope': 'session',
+    'workspaceAccess': 'rw',
+    'sessionToolsVisibility': 'all',
+    'docker': {'network': 'arc-sandbox-web', 'image': openclaw_gateway_sandbox_image},
+    'browser': {
+      'enabled': true, 'image': openclaw_gateway_sandbox_browser_image,
+      'allowHostControl': false, 'headless': false, 'noVncEnabled': true, 'binds': [],
+    },
+  }}},
+  'tools': {
+    'profile': 'full', 'elevated': {'enabled': false},
+    'sessions': {'visibility': 'agent'},
+    'web': {'search': {'provider': 'parallel-free'}},
+    'sandbox': {'tools': {'alsoAllow': [
+      'group:web', 'group:memory', 'group:plugins', 'automations', 'group:messaging', 'skill_workshop',
+      'browser',
+    ]}},
+  },
+  'session': {'dmScope': 'per-channel-peer'},
+  'plugins': {
+    'slots': {'contextEngine': 'lossless-claw', 'memory': 'knowledge'},
+    'entries': {
+      'lossless-claw': {'enabled': true, 'hooks': {'allowConversationAccess': true}},
+      'knowledge': {'enabled': true, 'config': {'maintenance': {'timezone': openclaw_gateway_dreaming_timezone}}},
+      'memory-core': {'enabled': false},
+      'parallel': {'enabled': true},
+      'skill-workshop': {'config': {'autonomous': {'mode': 'propose'}}},
+    },
+  },
+  'memory': {'search': {'sources': ['memory'], 'rememberAcrossConversations': false}},
+  'storage': {'locations': {'offsite': {
+    'provider': 'r2',
+    'settings': {
+      'accountId': openclaw_gateway_r2_account_id,
+      'bucket': openclaw_gateway_bucket,
+      'prefix': openclaw_gateway_backup_prefix,
+      'accessKeyId': main_ref | combine({'id': '/storage/offsite/accessKeyId'}),
+      'secretAccessKey': main_ref | combine({'id': '/storage/offsite/secretAccessKey'}),
+    },
+    'encryption': {'passphrase': main_ref | combine({'id': '/storage/offsite/passphrase'})},
+  }}},
+} -%}
+{%- set isolated = openclaw_gateway_isolated | default(false) | bool -%}
+{%- if not isolated and openclaw_gateway_local_browser_ready | default(false) | bool -%}
+{%- set _ = setup.plugins.entries.update({'arcforgelabs-robo-local-browser': {'enabled': true}}) -%}
+{%- set _ = setup.tools.update({'alsoAllow': ['local_browser']}) -%}
+{%- set _ = setup.tools.sandbox.tools.alsoAllow.append('local_browser') -%}
+{%- endif -%}
+{%- if arcforge_box -%}
+{%- set admin_scopes = {c.support_email: ['operator.admin']} -%}
+{%- for email in box_admins -%}
+{%- set _ = admin_scopes.update({email: ['operator.admin']}) -%}
+{%- endfor -%}
+{%- set _ = setup.gateway.auth.update({'identityScopes': admin_scopes}) -%}
+{#- allowUsers is always the exact list here, so a listed person starts as
+    member, not observer. A domain-wide version 1 list keeps observer.
+    When every listed person is an administrator (an owner-only box), the
+    default is administrator: OpenClaw keeps a role on a profile, which exists
+    only after the first open, so the owner would otherwise start as member.
+    Adding the first staff member re-renders this with member. -#}
+{%- set owner_only = box_admins | length > 0 and box_users.users | default([]) | map('lower') | reject('in', box_admins) | list | length == 0 -%}
+{%- set _ = setup.gateway.roles.update({'default': 'administrator' if owner_only else 'member'}) -%}
+{#- Limited Access (defaults/main.yml): the agent no longer sandboxes every
+    chat; the member and observer roles require it for each chat they start,
+    with internet. Administrators (box-roles.yml) chat on the host. -#}
+{%- if not isolated and openclaw_gateway_limited_access | default(false) | bool -%}
+{%- set _ = setup.agents.defaults.sandbox.update({'mode': 'off'}) -%}
+{%- if not openclaw_gateway_seed_existing_sandbox_tools | default(false) | bool -%}
+{%- set _ = setup.agents.defaults.sandbox.docker.update({'network': 'bridge'}) -%}
+{%- endif -%}
+{%- set _ = setup.gateway.roles.definitions.member.update({'sandbox': 'required'}) -%}
+{%- set _ = setup.gateway.roles.definitions.observer.update({'sandbox': 'required'}) -%}
+{%- endif -%}
+{%- endif -%}
+{#- Sandbox (platform#569, option B chosen 2 Nov 2026): every chat runs its
+    shell and file tools in its own container with filtered web access, so no chat can
+    read ~/.arcforge/secrets.json. 'rw' mounts the agent folder, because memory
+    notes need a writable folder. Gateway-side session tools follow
+    tools.sessions.visibility ('agent').
+    The also-allow list gives sandboxed chats the
+    Gateway-side tools (groups as in OpenClaw 2026.10.9); an entry also lifts the
+    same name off the stock deny list. Only 'automations' from the automation
+    group: 'group:automation' would also give every chat the gateway tool,
+    which changes and restarts the Gateway itself. skill_workshop works only in a signed-in
+    person's turn; background learning never runs in a sandbox.
+    A public bot gets its own agent with its own folder (follow-up). -#}
+{#- Skill Workshop: 'propose' keeps review with a person. Its setting
+    lives in the skill-workshop plugin's config: OpenClaw 2026.11.10 rejects
+    the legacy skills.workshop key. 2026.11.5 and 2026.11.7 ignore the plugin
+    key with a warning and read skills.workshop (checked 26 Nov 2026), so
+    tasks/recommended-setup.yml moves the setting to the key the installed
+    release reads, in either direction. -#}
+{#- Memory on every box (new boxes come with
+    Knowledge and Lossless on): the bundled Knowledge plugin owns the memory
+    slot and the Lossless package (tasks/plugins.yml) owns conversational
+    context, as on the internal hosts. Only one plugin owns the memory slot, so
+    memory-core and its embedding search are off; Knowledge searches by
+    keyword and needs no embedding key (upstream docs/plugins/knowledge.md).
+    Notes only, no cross-conversation recall: never combine cold storage with
+    sessions or cross-conversation recall (platform#791).
+    recommended-setup.yml rejects the merged combination before any stop/write. -#}
+{%- if openclaw_gateway_update_channel | default('') | length > 0 -%}
+{%- set _ = setup.update({'update': {'channel': openclaw_gateway_update_channel}}) -%}
+{%- endif -%}
+{%- if openclaw_gateway_target2 | default(false) | bool -%}
+{%- set _ = setup.update({'models': {'mode': 'replace', 'providers': {'target2': {
+  'baseUrl': 'http://127.0.0.1:18647/v1',
+  'api': 'openai-completions',
+  'apiKey': main_ref | combine({'id': '/target2/apiKey'}),
+  'models': [{'id': 'gpt-6-luna', 'name': 'Target 2 Test', 'input': ['text'], 'maxTokens': 512}],
+}}}}) -%}
+{%- set _ = setup.agents.defaults.update({'model': {'primary': 'target2/gpt-6-luna', 'fallbacks': []}}) -%}
+{%- endif -%}
+{#- The shared ClawRouter (stock bundled clawrouter plugin,
+    docs/providers/clawrouter.md): our router origin and the box's own key as
+    a SecretRef. Chat uses the plan's routing default
+    (openclaw_gateway_clawrouter_model) when the box has no default model of
+    its own; the router's other models are there to pick. Audio transcription uses the stock ClawRouter adapter:
+    gpt-4o-transcribe on the router's native OpenAI route
+    (/v1/native/openai/v1/audio/transcriptions). Not whisper-1: the adapter
+    takes only gpt-4o-transcribe. -#}
+{%- if openclaw_gateway_has_clawrouter_key | default(false) | bool -%}
+{%- set _ = setup.update({'models': {'providers': {'clawrouter': {
+  'baseUrl': openclaw_gateway_clawrouter_url | default('https://clawrouter.example.com'),
+  'apiKey': main_ref | combine({'id': '/clawrouter/apiKey'}),
+}}}}) -%}
+{%- if openclaw_gateway_clawrouter_model | default('') | length > 0 -%}
+{%- set _ = setup.agents.defaults.update({'model': {'primary': 'clawrouter/' ~ openclaw_gateway_clawrouter_model}}) -%}
+{%- endif -%}
+{%- if openclaw_gateway_clawrouter_audio | default(false) | bool -%}
+{%- set _ = setup.tools.update({'media': {
+  'models': [{'provider': 'clawrouter', 'model': 'gpt-4o-transcribe', 'capabilities': ['audio']}],
+  'audio': {'enabled': true},
+}}) -%}
+{%- endif -%}
+{%- endif -%}
+{#- Phone number for the agent (docs/plans/customer-phone-numbers.md): the
+    stock voice-call plugin with the box's own Twilio sub-account. Twilio
+    reaches it only through <box id>-voice on the box's tunnel (path /voice/),
+    on loopback port 3334; the plugin checks every Twilio signature against
+    publicUrl. Only for a box whose file has a phone block and whose
+    sub-account twilio-box made. -#}
+{%- set phone = (openclaw_gateway_customer | default({})).phone | default(none) -%}
+{%- if phone is not none and openclaw_gateway_twilio_account_sid | default('') -%}
+{%- set box = openclaw_gateway_customer.id -%}
+{%- set voice = {
+  'provider': 'twilio',
+  'twilio': {'accountSid': openclaw_gateway_twilio_account_sid, 'authToken': main_ref | combine({'id': '/voiceCall/twilioAuthToken'})},
+  'serve': {'port': 3334, 'bind': '127.0.0.1', 'path': '/voice/webhook'},
+  'publicUrl': 'https://' ~ box ~ '-voice.example.com/voice/webhook',
+  'webhookSecurity': {'allowedHosts': [box ~ '-voice.example.com']},
+  'inboundPolicy': 'open',
+} -%}
+{%- if (phone or {}).number | default('') -%}
+{%- set _ = voice.update({'fromNumber': phone.number}) -%}
+{%- endif -%}
+{%- set _ = setup.plugins.entries.update({'voice-call': {'enabled': true, 'config': voice}}) -%}
+{%- endif -%}
+{#- Meeting capture, captions only (defaults/main.yml): headless Google Chrome
+    and the stock Zoom, Teams and Meet plugins in transcribe mode. The agent
+    joins a link as a guest and reads the platform's captions; no audio bridge
+    and no speech-to-text provider. tasks/plugins.yml installs the plugins and
+    tasks/meeting-capture.yml installs Chrome. -#}
+{#- Browser Relay auth v2 only (initial configuration): a first default. tasks/recommended-setup.yml
+    keeps it off an existing box that never set it. -#}
+{%- set _ = setup.update({'browser': {'extensionRelay': {'allowLegacyAuth': false}}}) -%}
+{#- The agent desktop (defaults/main.yml, tasks/desktop.yml): the Desktop panel
+    attaches to the box's own loopback desktop with the password made on the
+    box, the Gateway gets that DISPLAY, and the browser opens headed on it.
+    First defaults only: a box that set any of these keeps its own. -#}
+{%- set desktop = not isolated and openclaw_gateway_desktop | default(false) | bool -%}
+{%- if desktop -%}
+{%- set _ = setup.update({'desktop': {'host': {'enabled': true,
+      'port': openclaw_gateway_desktop_port | int,
+      'passwordFile': openclaw_gateway_desktop_dir ~ '/password'}}}) -%}
+{%- set _ = setup.update({'env': {'vars': {'DISPLAY': ':' ~ openclaw_gateway_desktop_display}}}) -%}
+{%- set _ = setup.update({'browser': setup.browser | combine({'headless': false})}) -%}
+{%- endif -%}
+{%- if openclaw_gateway_meeting_capture | default(false) | bool -%}
+{%- set _ = setup.update({'browser': setup.browser | combine({'executablePath': openclaw_gateway_chrome_path, 'headless': not desktop})}) -%}
+{%- for p in openclaw_gateway_meeting_plugins -%}
+{%- set _ = setup.plugins.entries.update({p: {'enabled': true, 'config': {'defaultMode': 'transcribe'}}}) -%}
+{%- endfor -%}
+{%- endif -%}
+{#- HubSpot (defaults/main.yml, tasks/hubspot.yml): the token is a protected
+    store secret the box admin types into a masked prompt (HubSpot private
+    app). Until it is there the Gateway starts with the plugin degraded, not
+    down (checked on OpenClaw 2026.11.5). -#}
+{%- if openclaw_gateway_hubspot | default(false) | bool -%}
+{#- The signed webhook (tofu: the <box id>-hooks host, exact path
+    /hubspot/webhook): the HubSpot app's client secret is the protected store
+    secret HUBSPOT_WEBHOOK_SECRET, added by the box admin like the token. -#}
+{%- set _ = setup.plugins.entries.update({'arcforgelabs-hubspot': {'enabled': true, 'config': {
+  'accessToken': {'source': 'store', 'provider': 'default', 'id': 'HUBSPOT_TOKEN'},
+  'webhook': {
+    'clientSecret': {'source': 'store', 'provider': 'default', 'id': 'HUBSPOT_WEBHOOK_SECRET'},
+    'publicUrl': 'https://' ~ openclaw_gateway_customer.id ~ '-hooks.example.com',
+    'agentId': agent_id,
+  },
+}}}) -%}
+{%- endif -%}
+{#- Bitwarden autofill (defaults/main.yml, tasks/bitwarden.yml): member mode
+    with the OpenClaw Approve card before each fill. The claw member keys are
+    protected store secrets the box admin types into a masked prompt. -#}
+{%- if openclaw_gateway_bitwarden | default(false) | bool -%}
+{%- set _ = setup.plugins.entries.update({'arcforgelabs-bitwarden-autofill': {'enabled': true, 'config': {
+  'mode': 'member',
+  'approval': 'ask',
+  'member': {
+    'command': openclaw_gateway_bitwarden_cli_prefix ~ '/bin/bw',
+    'clientId': {'source': 'store', 'provider': 'default', 'id': 'BW_CLIENTID'},
+    'clientSecret': {'source': 'store', 'provider': 'default', 'id': 'BW_CLIENTSECRET'},
+    'masterPassword': {'source': 'store', 'provider': 'default', 'id': 'BW_PASSWORD'},
+  },
+}}}) -%}
+{%- endif -%}
+{%- if openclaw_gateway_profile | default('customer') != 'customer' -%}
+{# Stock v2026.11.5-beta.1 has no email-to-role config assignment: only
+   assignments.byGithubLogin and durable users.setRole(profileId, role).
+   identityScopes grants WS scopes, NOT roles, and is ignored by HTTP.
+   Staff therefore remain denied until their verified durable profile receives
+   member/administrator through users.setRole. Never broaden the default to
+   make first sign-in work. Guests are not an input to this maintenance profile. #}
+{%- set staff_scopes = ['operator.read', 'operator.write', 'operator.approvals', 'operator.questions'] -%}
+{%- set identity_scopes = {} -%}
+{%- for email in c.staff.emails -%}
+{#- administrators: the box's administer group in Keycloak, when the staff list comes from the console (platform-customer-gateway). -#}
+{%- set _ = identity_scopes.update({email: ['operator.admin'] if email == c.support_email or email in c.administrators | default([]) else staff_scopes}) -%}
+{%- endfor -%}
+{%- set _ = setup.gateway.auth.update({'identityScopes': identity_scopes}) -%}
+{# Recommended settings are recursively merged: explicitly retire the old observer
+   grant too, so a saved observer assignment cannot retain cross-session read. #}
+{%- set denied_role = {'sessions': {'others': 'none'}, 'agents': [], 'scopes': []} -%}
+{%- set _ = setup.gateway.update({'roles': {
+  'default': 'unassigned',
+  'definitions': {
+    'unassigned': denied_role,
+    'observer': denied_role,
+    'member': {'sessions': {'others': 'none'}, 'agents': [agent_id], 'scopes': staff_scopes},
+    'administrator': {'sessions': {'others': 'write'}, 'agents': '*', 'scopes': ['operator.admin']},
+  },
+}}) -%}
+{%- endif -%}
+{#- Box stats (defaults/main.yml, openclaw_gateway_box_stats): the stock
+    diagnostics-otel plugin, metrics only, to Alloy on this box. The explicit
+    metricsEndpoint wins over any OTEL_EXPORTER_OTLP_* environment value. -#}
+{%- if openclaw_gateway_box_stats | default(false) | bool -%}
+{%- set _ = setup.plugins.entries.update({'diagnostics-otel': {'enabled': true}}) -%}
+{%- set _ = setup.update({'diagnostics': {'enabled': true, 'otel': {
+  'enabled': true, 'metrics': true, 'traces': false, 'logs': false, 'captureContent': false,
+  'protocol': 'http/protobuf',
+  'endpoint': 'http://127.0.0.1:4318',
+  'metricsEndpoint': 'http://127.0.0.1:4318/v1/metrics',
+  'flushIntervalMs': 60000,
+}}}) -%}
+{%- endif -%}
+{#- The same rule as openclaw_gateway_team_storage (defaults/main.yml). -#}
+{%- if openclaw_gateway_profile | default('customer') == 'team' or (openclaw_gateway_customer | default({})).build | default('standard') in ['team-server', 'team-cloud'] -%}
+{%- set _ = setup.update({'worktreeRoot': '/srv/openclaw-worktrees'}) -%}
+{%- endif -%}
+{%- if isolated -%}
+{%- set _ = setup.agents.defaults.sandbox.docker.update({'user': '1000:1000'}) -%}
+{%- set _ = setup.agents.defaults.sandbox.update({'sessionToolsVisibility': 'spawned', 'workspaceAccess': 'none'}) -%}
+{%- set _ = setup.gateway.roles.update({'definitions': setup.gateway.roles.definitions | combine({
+    'administrator': {'sandbox': 'required'}, 'member': {'sandbox': 'required'}, 'observer': {'sandbox': 'required'}
+}, recursive=true)}) -%}
+{%- set _ = setup.tools.update({'exec': {'host': 'sandbox'}, 'deny': ['local_browser']}) -%}
+{%- set _ = setup.tools.sandbox.tools.alsoAllow.append('gateway') -%}
+{%- set _ = setup.update({'desktop': {'host': {
+    'enabled': (openclaw_gateway_customer | default({})).desktop | default(true) | bool,
+    'port': openclaw_gateway_desktop_port | default(5900) | int,
+    'passwordFile': openclaw_gateway_desktop_dir ~ '/password'
+}}}) -%}
+{%- endif -%}
+{{ setup | to_json }}

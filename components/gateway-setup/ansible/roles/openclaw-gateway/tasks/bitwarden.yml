@@ -1,0 +1,119 @@
+---
+- name: Install the pinned Bitwarden CLI in its own prefix
+  ansible.builtin.command:
+    argv: [npm, install, --global, --prefix, "{{ openclaw_gateway_bitwarden_cli_prefix }}", --no-audit, --no-fund,
+           "@bitwarden/cli@{{ openclaw_gateway_bitwarden_cli_version }}"]
+    creates: "{{ openclaw_gateway_bitwarden_cli_prefix }}/lib/node_modules/@bitwarden/cli/package.json"
+  become: true
+  become_user: "{{ openclaw_gateway_user }}"
+  environment: "{{ openclaw_gateway_env }}"
+  when: not ansible_check_mode
+
+- name: The Bitwarden CLI is the pinned version
+  ansible.builtin.command:
+    argv: ["{{ openclaw_gateway_bitwarden_cli_prefix }}/bin/bw", --version]
+  become: true
+  become_user: "{{ openclaw_gateway_user }}"
+  environment: "{{ openclaw_gateway_env }}"
+  register: openclaw_gateway_bitwarden_cli
+  changed_when: false
+  failed_when: openclaw_gateway_bitwarden_cli.stdout | trim != openclaw_gateway_bitwarden_cli_version
+  when: not ansible_check_mode
+
+- name: Resolve the installed Bitwarden autofill plugin
+  ansible.builtin.set_fact:
+    openclaw_gateway_bitwarden_installed: >-
+      {{ (openclaw_gateway_plugin_inventory.stdout | from_json).plugins
+         | selectattr('id', 'equalto', 'arcforgelabs-bitwarden-autofill') | list }}
+    openclaw_gateway_bitwarden_version: >-
+      {{ (lookup('ansible.builtin.file', openclaw_gateway_bitwarden_source ~ '/package.json') | from_json).version }}
+
+- name: Bitwarden autofill plugin version (installed, this commit)
+  ansible.builtin.debug:
+    msg: >-
+      Bitwarden autofill plugin: installed
+      {{ openclaw_gateway_bitwarden_installed[0].version | default('none') if openclaw_gateway_bitwarden_installed | length > 0 else 'none' }},
+      this commit {{ openclaw_gateway_bitwarden_version }};
+      {{ 'an apply builds and installs it'
+         if openclaw_gateway_bitwarden_installed | length == 0 or openclaw_gateway_bitwarden_installed[0].version != openclaw_gateway_bitwarden_version
+         else 'no change' }}
+
+- name: Build and install the reviewed Bitwarden autofill package when absent or changed
+  when:
+    - openclaw_gateway_bitwarden_installed | length == 0
+      or openclaw_gateway_bitwarden_installed[0].version != openclaw_gateway_bitwarden_version
+    - not ansible_check_mode
+  block:
+    - name: Make the Bitwarden autofill build folder
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: bitwarden-build.
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      register: openclaw_gateway_bitwarden_build
+
+    - name: Copy the reviewed Bitwarden autofill source (no node_modules, no build output)
+      ansible.builtin.copy:
+        src: "{{ openclaw_gateway_bitwarden_source }}/{{ item }}"
+        dest: "{{ openclaw_gateway_bitwarden_build.path }}/"
+        owner: "{{ openclaw_gateway_user }}"
+        mode: preserve
+      loop: "{{ openclaw_gateway_bitwarden_files }}"
+
+    - name: Install the Bitwarden autofill build tools from its lockfile
+      ansible.builtin.command:
+        argv: [npm, ci, --ignore-scripts, --no-audit, --no-fund]
+        chdir: "{{ openclaw_gateway_bitwarden_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+
+    - name: Build the Bitwarden autofill plugin
+      ansible.builtin.command:
+        argv: [npm, run, build]
+        chdir: "{{ openclaw_gateway_bitwarden_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+
+    - name: Pack the Bitwarden autofill plugin
+      ansible.builtin.shell:
+        cmd: >-
+          set -euo pipefail;
+          mkdir pkg;
+          cp -r package.json openclaw.plugin.json README.md LICENSE lib skills pkg/;
+          cd pkg && npm pack --silent
+        executable: /bin/bash
+        chdir: "{{ openclaw_gateway_bitwarden_build.path }}"
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      register: openclaw_gateway_bitwarden_pack
+      changed_when: true
+
+    - name: The archive is the reviewed version
+      ansible.builtin.assert:
+        that: openclaw_gateway_bitwarden_pack.stdout_lines | last == 'arcforgelabs-openclaw-bitwarden-autofill-' ~ openclaw_gateway_bitwarden_version ~ '.tgz'
+        fail_msg: "Packed {{ openclaw_gateway_bitwarden_pack.stdout_lines | last }}, reviewed {{ openclaw_gateway_bitwarden_version }}"
+        quiet: true
+
+    - name: Install the Bitwarden autofill plugin archive
+      ansible.builtin.command:
+        argv: >-
+          {{ openclaw_gateway_cli + ['plugins', 'install',
+             openclaw_gateway_bitwarden_build.path ~ '/pkg/' ~ (openclaw_gateway_bitwarden_pack.stdout_lines | last),
+             '--force', '--accept-capabilities', '--acknowledge-install-policy-warning', '--no-enable'] }}
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      environment: "{{ openclaw_gateway_env }}"
+      changed_when: true
+  always:
+    - name: Remove the Bitwarden autofill build folder
+      ansible.builtin.file:
+        path: "{{ openclaw_gateway_bitwarden_build.path }}"
+        state: absent
+      become: true
+      become_user: "{{ openclaw_gateway_user }}"
+      when: openclaw_gateway_bitwarden_build.path is defined
