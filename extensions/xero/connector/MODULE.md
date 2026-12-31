@@ -105,34 +105,21 @@ Register only reviewed official reads. Route writes through preflight workflows.
 
 ## Smoke Test
 
-After the core MVP implementation, install fresh, run `xero auth login`, select
-a tenant, start the MCP, and run read-only organisation/accounts smoke checks
-without touching live bookkeeping data.
-
-Current local non-live validation:
+From the repository root, run the local checks first. They cover the
+Python tests, command-line tools, finance rules and MCP wrappers. You
+can run them without signing in to Xero.
 
 ```bash
 extensions/xero/connector/scripts/validate-xero
-python3 extensions/xero/connector/tests/test_xero_core.py
-scripts/forge-tools module validate extensions/xero/connector
-scripts/forge-tools run xero doctor
-scripts/forge-tools run xero auth app-config
-extensions/xero/connector/cli/xero rate unblock-day-limit --holder validator --reason local-validator --day-key 2026-06-06 --unblock-store /tmp/xero-rate-unblock-validator.json
-extensions/xero/connector/cli/xero-smoke
-scripts/forge-tools run xero auth status
-scripts/forge-tools run xero rate status --include-cli
-scripts/forge-tools run xero lock status
-scripts/forge-tools run xero rules validate --rules extensions/xero/connector/finance-rules/templates/default-rules.json
-extensions/xero/connector/mcp/xero-mcp-local self-test
-extensions/xero/connector/mcp/xero-workflows-mcp self-test
-extensions/xero/connector/mcp/xero-mcp-local status
-extensions/xero/connector/mcp/xero-mcp-local surface --strict
-extensions/xero/connector/mcp/xero-mcp-local protocol-smoke --strict
-extensions/xero/connector/mcp/xero-mcp-local print-config --harness claude-desktop
-extensions/xero/scripts/install-xero-plugin --target generic --dry-run
-extensions/xero/connector/mcp/xero-mcp-local --cache "$(mktemp -d)" prepare
-python3 /dev/null/no-validator extensions/xero
 ```
+
+Read the report for failed or skipped checks. The protocol test needs
+the official MCP package. To download or update it and repeat the checks,
+run `extensions/xero/connector/scripts/validate-xero --prepare`.
+
+For a separate test with Xero, follow the [setup guide](docs/install.md).
+Choose a demo organisation and read its details and accounts. Leave all
+bookkeeping records unchanged.
 
 ## Open Questions
 
