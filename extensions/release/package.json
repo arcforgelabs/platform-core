@@ -1,0 +1,5 @@
+{
+  "name": "plugin-release-tools",
+  "private": true,
+  "dependencies": { "clawhub": "0.28.3" }
+}

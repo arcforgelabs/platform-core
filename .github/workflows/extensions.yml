@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - .github/workflows/extensions.yml
+      - .github/workflows/clawhub.yml
       - extensions/**
       - ui/src/components/mascots.json
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/extensions.yml
+      - .github/workflows/clawhub.yml
       - extensions/**
       - ui/src/components/mascots.json
   workflow_dispatch:
@@ -32,7 +34,7 @@ jobs:
       matrix:
         include:
           - group: review and Fergus
-            plugins: artifact-review fergus
+            plugins: artifact-review fergus xero
           - group: accounts and support
             plugins: connector flow hubspot
           - group: desktop and tools
@@ -59,6 +61,19 @@ jobs:
             echo "::error::Failed plugins ${failed[*]}"
             exit 1
           fi
+
+      - name: Verify public ClawPacks without publishing
+        env:
+          PLUGINS: ${{ matrix.plugins }}
+        run: |
+          python3 -B extensions/release/test_pack.py
+          npm ci --prefix extensions/release --ignore-scripts --no-audit --no-fund
+          for plugin in $PLUGINS; do
+            case "$plugin" in
+              artifact-review|fergus|hubspot|local-browser|maintenance|model-instructions|xero)
+                bash extensions/release/check.sh "$plugin" "$RUNNER_TEMP/$plugin" ;;
+            esac
+          done
 
   bitwarden-e2e:
     name: Autofill with a local test vault

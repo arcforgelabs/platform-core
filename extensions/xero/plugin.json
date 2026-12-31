@@ -1,0 +1,37 @@
+{
+  "name": "xero",
+  "version": "2026.12.8",
+  "description": "Connect OpenClaw to Xero to track cash flow, manage invoices and bills, review financial reports and prepare accounting changes for your approval.",
+  "author": {
+    "name": "Arc Forge"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "xero",
+    "accounting",
+    "finance",
+    "mcp",
+    "oauth"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Xero",
+    "shortDescription": "Operate Xero through local OAuth, MCP, and finance-rule helpers.",
+    "longDescription": "Use the repo-local Xero connector as a plugin: authenticate with a user's Xero account, run the official Xero MCP through the local token provider, apply rate guardrails, audit proposed writes, and guide the user through bank reconciliation in Xero.",
+    "developerName": "Arc Forge",
+    "category": "Productivity",
+    "capabilities": [
+      "MCP",
+      "CLI",
+      "OAuth",
+      "Finance"
+    ],
+    "defaultPrompt": [
+      "Check my Xero connector auth and tenant status.",
+      "Prepare a dry-run Xero invoice/payment audit.",
+      "Explain how to reconcile statement lines in the Xero browser interface."
+    ],
+    "brandColor": "#13B5EA"
+  }
+}

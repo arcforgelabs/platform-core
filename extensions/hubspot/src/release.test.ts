@@ -20,11 +20,11 @@ describe("release payload policy", () => {
     expect(pkg.peerDependencies.openclaw).not.toMatch("<=");
     expect(pkg.openclaw.compat.pluginApi).not.toMatch("<=");
   });
-  it("points to Platform and declares the SDK used to build the package", () => {
+  it("points to Platform Core and declares the SDK used to build the package", () => {
     const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"));
     const lock = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package-lock.json"), "utf8"));
     expect(pkg.repository).toMatchObject({
-      url: "https://github.com/arcforgelabs/platform.git",
+      url: "https://github.com/arcforgelabs/platform-core.git",
       directory: "extensions/hubspot",
     });
     expect(pkg.openclaw.build).toEqual({

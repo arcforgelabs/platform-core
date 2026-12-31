@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+XERO_CLI="$ROOT/extensions/xero/connector/cli/xero"
+XERO_SMOKE="$ROOT/extensions/xero/connector/cli/xero-smoke"
+XERO_VALIDATE="$ROOT/extensions/xero/connector/scripts/validate-xero"
+XERO_MCP="$ROOT/extensions/xero/connector/mcp/xero-mcp-local"
+XERO_PLUGIN_MCP="$ROOT/extensions/xero/connector/mcp/xero-workflows-mcp"
+XERO_PLUGIN="$ROOT/extensions/xero"
+PLUGIN_VALIDATOR="${PLUGIN_VALIDATOR:-}"
+
+usage() {
+  cat <<'EOF'
+Install or verify the repo-local Xero plugin.
+
+Usage:
+  install-xero-plugin --target <claude-desktop|codex|generic> [options]
+
+Options:
+  --dry-run       Print the planned setup steps only.
+  --skip-prepare  Do not download/patch the official Xero MCP package.
+  --skip-smoke    Do not run the local no-network smoke report.
+  --client-id ID  Write the client ID of your own Xero app to local config.
+  --client-id-only
+                  Write --client-id to local config and exit without preparing MCP.
+
+This prepares the local official-MCP wrapper, validates the plugin package, and
+prints harness-specific MCP config. It does not run Xero OAuth login, enter
+credentials, retrieve MFA, or attach to a browser session.
+EOF
+}
+
+TARGET=""
+DRY_RUN=""
+SKIP_PREPARE=""
+SKIP_SMOKE=""
+CLIENT_ID=""
+CLIENT_ID_ONLY=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --target) TARGET="${2:-}"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --skip-prepare) SKIP_PREPARE=1; shift ;;
+    --skip-smoke) SKIP_SMOKE=1; shift ;;
+    --client-id) CLIENT_ID="${2:-}"; shift 2 ;;
+    --client-id-only) CLIENT_ID_ONLY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
+  esac
+done
+
+if [[ -z "$TARGET" ]]; then
+  echo "--target is required" >&2
+  usage
+  exit 1
+fi
+
+case "$TARGET" in
+  claude-desktop|codex|generic) ;;
+  *) echo "unsupported target: $TARGET" >&2; exit 1 ;;
+esac
+
+print_plan() {
+  cat <<EOF
+Planned local setup:
+  $XERO_CLI doctor
+EOF
+  if [[ -n "$CLIENT_ID" ]]; then
+    echo "  $XERO_CLI auth configure-app --client-id <redacted>"
+  fi
+  cat <<EOF
+  $XERO_CLI auth app-config
+  $XERO_MCP self-test
+  $XERO_PLUGIN_MCP self-test
+EOF
+  if [[ -z "$SKIP_PREPARE" ]]; then
+    echo "  $XERO_MCP prepare"
+  fi
+  cat <<EOF
+  $XERO_MCP status
+  $XERO_MCP surface
+  $XERO_MCP protocol-smoke --strict
+  $XERO_MCP print-config --harness $TARGET
+  $XERO_VALIDATE
+EOF
+  if [[ -f "$PLUGIN_VALIDATOR" ]]; then
+    echo "  python3 $PLUGIN_VALIDATOR $XERO_PLUGIN"
+  else
+    echo "  # plugin validator not found: $PLUGIN_VALIDATOR"
+  fi
+  if [[ -z "$SKIP_SMOKE" ]]; then
+    echo "  $XERO_SMOKE"
+  fi
+  cat <<EOF
+
+Human OAuth step after installing MCP config:
+  # if not written with --client-id (create your own Xero app at developer.xero.com first):
+  export ARC_FORGE_XERO_CLIENT_ID=<your-app-client-id>
+  $XERO_CLI auth login
+  $XERO_CLI tenants list --refresh
+  $XERO_CLI tenants use <tenant-id>
+  $XERO_CLI doctor --strict
+  $XERO_SMOKE --live-api
+EOF
+}
+
+if [[ -n "$DRY_RUN" ]]; then
+  print_plan
+  exit 0
+fi
+
+if [[ -n "$CLIENT_ID" ]]; then
+  "$XERO_CLI" auth configure-app --client-id "$CLIENT_ID"
+elif [[ -n "$CLIENT_ID_ONLY" ]]; then
+  echo "--client-id-only requires --client-id" >&2
+  exit 1
+fi
+
+if [[ -n "$CLIENT_ID_ONLY" ]]; then
+  exit 0
+fi
+
+"$XERO_CLI" doctor
+"$XERO_CLI" auth app-config
+"$XERO_MCP" self-test
+"$XERO_PLUGIN_MCP" self-test
+if [[ -z "$SKIP_PREPARE" ]]; then
+  "$XERO_MCP" prepare
+fi
+"$XERO_MCP" status
+"$XERO_MCP" surface
+"$XERO_MCP" protocol-smoke --strict
+"$XERO_MCP" print-config --harness "$TARGET"
+"$XERO_VALIDATE"
+
+if [[ -f "$PLUGIN_VALIDATOR" ]]; then
+  python3 "$PLUGIN_VALIDATOR" "$XERO_PLUGIN"
+else
+  echo "Plugin validator not found, skipping plugin validation: $PLUGIN_VALIDATOR" >&2
+fi
+
+if [[ -z "$SKIP_SMOKE" ]]; then
+  "$XERO_SMOKE"
+fi
+
+cat <<EOF
+
+Next:
+  1. Add the printed MCP snippet to your $TARGET config.
+  2. Ensure the public OAuth client ID is packaged, written with --client-id, or set in ARC_FORGE_XERO_CLIENT_ID.
+  3. Run:
+       $XERO_CLI auth login
+       $XERO_CLI tenants list --refresh
+       $XERO_CLI tenants use <tenant-id>
+       $XERO_CLI doctor --strict
+       $XERO_SMOKE --live-api
+
+Core docs:
+  $ROOT/extensions/xero/connector/docs/install.md
+EOF

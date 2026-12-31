@@ -81,38 +81,18 @@ outside the installed package. No client workflows are seeded.
 
 ## Development
 
-Maintain this plugin in Platform beside HubSpot. Use the supported
+Maintain this plugin in Platform Core beside HubSpot. Use the supported
 `openclaw/plugin-sdk/plugin-entry` API and keep the checked-in manifest in
 step with the registered tools and config schema. The tools read the current
 Gateway configuration, so a PAT added or rotated in Settings can take effect
 when the Gateway refreshes its resolved config.
 
-Run `npm ci`, `npm test`, and `npm run build`. Use the shared Platform
-ClawHub release workflow. Keep the package ID and tool names stable; prove live
+Keep the package ID and tool names stable. Verify live
 authentication with `fergus_status`, never a customer write.
 
-The development host and SDK use the exact OpenClaw version in
-[`devDependencies`](package.json). `npm run build` reads the
-installed host's package metadata and SDK types export, checks the exact pin
-and declared build versions, then compiles without `PLATFORM_DENY_KEY`. It
-writes `lib/build-receipt.json` with the source commit, input/output SHA-256s,
-and installed SDK version/metadata hashes. The existing release workflow
-carries that receipt with `lib/` from its secretless test job to its pack job;
-no install, host import, plugin execution or build runs with the deny key.
-Direct `scripts/stage-release.py --output <new-directory>` refuses before
-creating output unless package/manifest versions match, provenance fields
-are exact release versions, and the receipt matches the current source and
-compiled bytes. Commit source changes and rebuild before staging. The receipt
-and payload hashes are retained in `PROVENANCE.json`; they bind the trusted
-build-job artifact, not a live Gateway test or an independent attestation.
-
-For offline stage regression proof, run `python3 -I scripts/test-stage.py`
-from this directory (also run by Platform CI). It covers rejection of invalid
-metadata and build receipts before output creation, and unsafe copied payloads
-before provenance is written. From the repository root, run
-`python3 -I scripts/plugin-release/test-release.py` for the shared release
-boundary. The release workflow's `dry_run` still builds, stages and validates;
-it prevents publication, not execution. The stage script has no dry-run mode.
+Run `npm ci`, `npm test` and `npm run build` with Node 24. The build
+records the commit, SDK, source and compiled file hashes. The [release
+workflow](../README.md) checks the receipt before packing the compiled code.
 
 ## Scope
 

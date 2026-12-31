@@ -1,0 +1,113 @@
+name: Release a ClawHub plugin
+run-name: "ClawHub ${{ inputs.plugin }} · ${{ inputs.publish && 'release' || 'preview' }}"
+on:
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: Plugin to check or update
+        required: true
+        type: choice
+        options: [artifact-review, fergus, hubspot, local-browser, maintenance, model-instructions, xero]
+      publish:
+        description: Request approval to publish a newer version
+        type: boolean
+        default: false
+      changelog:
+        description: Release notes for this update
+        type: string
+permissions: {}
+concurrency:
+  group: clawhub-${{ inputs.plugin }}
+  cancel-in-progress: false
+jobs:
+  pack:
+    if: github.repository == 'arcforgelabs/platform-core' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.pack.outputs.sha }}
+      version: ${{ steps.pack.outputs.version }}
+    env:
+      PLUGIN: ${{ inputs.plugin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test and build from this commit
+        working-directory: extensions/${{ inputs.plugin }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build --if-present
+      - id: pack
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          NOTES: ${{ inputs.changelog }}
+          ENABLED: ${{ vars.CLAWHUB_TRUSTED_PUBLISHING }}
+        run: |
+          args=()
+          if [[ $PUBLISH == true ]]; then
+            [[ $ENABLED == enabled && -n ${NOTES//[[:space:]]/} ]] || { echo 'Configure trusted publishing and supply release notes first.'; exit 1; }
+            args+=(--update)
+          fi
+          npm ci --prefix extensions/release --ignore-scripts --no-audit --no-fund
+          bash extensions/release/check.sh "$PLUGIN" "$RUNNER_TEMP/pack" "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: clawpack-${{ steps.pack.outputs.sha }}
+          path: ${{ runner.temp }}/pack/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Approve ${{ inputs.plugin }} ${{ needs.pack.outputs.version }} · ${{ needs.pack.outputs.sha }}
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'arcforgelabs/platform-core'
+    needs: pack
+    environment: clawhub-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: extensions/release
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --prefix extensions/release --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: clawpack-${{ needs.pack.outputs.sha }}
+          path: ${{ runner.temp }}/pack
+      - name: Check the approved archive
+        env:
+          EXPECTED: ${{ needs.pack.outputs.sha }}
+        run: |
+          files=("$RUNNER_TEMP"/pack/*.tgz)
+          [[ ${#files[@]} == 1 && -f ${files[0]} ]]
+          [[ $(sha256sum < "${files[0]}" | cut -d' ' -f1) == "$EXPECTED" ]]
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ runner.temp }}/pack/*.tgz
+      - name: Publish this ClawPack and wait for ClawHub checks
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+          NOTES: ${{ inputs.changelog }}
+          CLAWHUB_CONFIG_PATH: ${{ runner.temp }}/empty-clawhub-config.json
+        run: |
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          extensions/release/node_modules/.bin/clawhub package publish "$RUNNER_TEMP"/pack/*.tgz \
+            --owner arcforgelabs --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
+            --source-ref "$GITHUB_REF" --source-path "extensions/$PLUGIN" --changelog "$NOTES" \
+            --wait --wait-timeout 1800 --json

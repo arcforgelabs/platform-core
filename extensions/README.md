@@ -44,3 +44,52 @@ OpenClaw pins earlier 8.x versions. These overrides apply to local installs
 and CI. They do not update a separately installed gateway. When updating
 OpenClaw, remove the override in each project whose lockfile stays on a
 patched version without it. Run a clean install, tests and build to verify.
+
+## Update an existing ClawHub plugin
+
+Use the [ClawHub workflow](../.github/workflows/clawhub.yml) on Core main.
+A merge tests the packages. It never publishes an update.
+
+| Folder | ClawHub package | OpenClaw plugin ID |
+| --- | --- | --- |
+| artifact-review | @arcforgelabs/openclaw-artifact-review | arcforgelabs-artifact-review |
+| fergus | @arcforgelabs/openclaw-fergus | arcforgelabs-fergus |
+| hubspot | @arcforgelabs/openclaw-hubspot | arcforgelabs-hubspot |
+| local-browser | @arcforgelabs/openclaw-robo-local-browser | arcforgelabs-robo-local-browser |
+| maintenance | @arcforgelabs/agent-maintenance | agent-maintenance |
+| model-instructions | @arcforgelabs/model-notes | model-instructions |
+| xero | @arcforgelabs/openclaw-xero | arcforgelabs-xero |
+
+1. Keep the scoped package name, publisher and plugin ID above. Change the
+   version in the package, lockfile and manifests together. Use a new stable
+   version higher than the listing's latest version. Keep Xero's calendar
+   version in sync with both of its other plugin manifests.
+2. Review the PR and the OpenClaw plugins checks. They pack each plugin, verify
+   the unpacked files against the receipt and run the ClawHub preview and
+   Plugin Inspector. Use only synthetic fixtures. Never add account details,
+   customer mappings, OAuth files or tokens.
+3. After merge, select **Release a ClawHub plugin** on main. Leave **publish**
+   off for a preview. For an update, supply release notes and select **publish**.
+   Check the source commit, version and SHA-256 in the run summary before
+   approving that artifact. The release job checks the same bytes, attests
+   them and waits for ClawHub's result. If interrupted, check the existing
+   version and attempt status before retrying.
+
+A package manager must first configure [trusted publishing](https://docs.openclaw.ai/clawhub/publishing)
+for each existing listing with repository `arcforgelabs/platform-core`,
+workflow `clawhub.yml` and environment `clawhub-release`. Protect that
+environment with required reviewers and main-only deployment rules. Disable
+admin bypass. Only then set the repository variable
+`CLAWHUB_TRUSTED_PUBLISHING` to `enabled`. No stored publisher token is needed.
+Remove that variable to pause requests. Withdraw publisher trust to revoke access.
+
+### Existing installations
+
+Run `openclaw plugins inspect <id> --json` first. For an existing ClawHub
+install, keep the current ID and use `openclaw plugins update <id>` when
+a compatible update is available. A repository move alone needs no reinstall.
+For a copied archive, back up its configuration and use
+`openclaw plugins install clawhub:<scoped-name>@<version> --force`
+to [replace the local install](https://docs.openclaw.ai/cli/plugins/install).
+Check that the ID, version, source, settings and enablement match. A managed
+load path must be migrated by its operator to avoid loading the plugin twice.

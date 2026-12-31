@@ -7,7 +7,7 @@
   "author": { "name": "Arc Forge Labs" },
   "repository": {
     "type": "git",
-    "url": "https://github.com/arcforgelabs/platform.git",
+    "url": "https://github.com/arcforgelabs/platform-core.git",
     "directory": "extensions/local-browser"
   },
   "scripts": {

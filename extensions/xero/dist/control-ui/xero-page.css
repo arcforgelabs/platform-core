@@ -1,0 +1,61 @@
+.af-xero {
+  --af-orange:#ff5530;
+  --line: color-mix(in srgb,currentColor 12%,transparent);
+  --surface: color-mix(in srgb,currentColor 4%,transparent);
+  --secondary: var(--muted, color-mix(in srgb,currentColor 70%,transparent));
+  box-sizing:border-box; max-width:760px; height:100%; overflow:auto; margin:auto;
+  padding:clamp(16px,4vw,44px); font:inherit; font-size:14px; line-height:1.5; color:inherit;
+}
+.af-xero header,.af-xero .af-actions,.af-xero .af-copy,.af-xero dl div {display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.af-xero header {margin-bottom:24px}
+.af-xero h1 {font-size:23px; line-height:1.2; letter-spacing:-.03em; margin:0}
+/* Inline assets/icon.png because the dashboard loads plugin styles separately. */
+.af-xero .af-mark {width:46px; height:46px; background:center/contain no-repeat url("data:image/png;base64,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")}
+.af-xero .af-muted,.af-xero dt,.af-xero details p {color:var(--secondary); font-size:13px}
+.af-xero .af-badge {margin-left:auto; padding:4px 10px; font-size:12px; font-weight:600; border-radius:20px; background:var(--surface)}
+.af-xero .af-ok {background:color-mix(in srgb,#23b96f 13%,transparent)}
+.af-xero .af-ok::before {content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#23b96f; margin-right:7px}
+.af-xero .af-card,.af-xero .af-copy,.af-xero form {background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:0 20px}
+.af-xero dl,.af-xero dd {margin:0}
+.af-xero dl div,.af-xero .af-status,.af-xero .af-actions {padding:16px 0}
+.af-xero dl div,.af-xero .af-actions {justify-content:space-between}
+.af-xero dl div+div,.af-xero .af-actions {border-top:1px solid var(--line)}
+.af-xero dd {font-weight:600; overflow-wrap:anywhere}
+.af-xero .af-sr {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; padding:0}
+.af-xero .af-actions:has(>div:empty):has(>button[hidden]),.af-xero [hidden] {display:none}
+.af-xero h2,.af-xero summary {font-size:16px; font-weight:600; margin:22px 0 12px}
+.af-xero summary,.af-xero button {cursor:pointer}
+.af-xero .af-actions > div:not(:empty) {flex:1 1 260px}
+.af-xero p,.af-xero li {margin:10px 0 14px}
+.af-xero ol {padding-left:20px}
+.af-xero .af-copy {padding:10px 14px}
+.af-xero code {overflow-wrap:anywhere; flex:1; font-size:13px}
+.af-xero label {display:block; font-weight:600; margin:14px 0 6px}
+.af-xero input,.af-xero button,.af-xero .af-primary {box-sizing:border-box; border:1px solid var(--line); border-radius:8px; font:inherit; color:inherit; background:var(--surface); padding:8px 13px}
+.af-xero input {display:block; font-weight:400; width:100%; margin-top:6px}
+.af-xero button,.af-xero .af-primary {display:inline-block; font-size:13px; font-weight:600}
+.af-xero form {padding:6px 18px 18px}
+.af-xero .af-primary {background:var(--af-orange); color:#160d09; text-decoration:none; border-color:transparent}
+.af-xero button:hover {filter:brightness(1.14)}
+.af-xero .af-primary:hover {background:#ff6f4f; filter:none}
+.af-xero a:not(.af-primary) {color:var(--af-orange)}
+.af-xero :focus-visible {outline:2px solid var(--af-orange); outline-offset:3px}
+.af-xero button:disabled {opacity:.6; cursor:wait}
+.af-xero fieldset {border:0; padding:0; margin:12px 0; min-width:0}
+.af-xero legend {font-weight:600; padding:0}
+.af-xero .af-option {position:relative; display:flex; align-items:center; gap:12px; font-weight:400; font-size:13px; border:1px solid var(--line); border-radius:10px; padding:13px 16px; margin-top:8px; cursor:pointer}
+.af-xero .af-option strong {display:block; font-size:14px; margin-bottom:2px}
+.af-xero .af-footer {display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; padding-top:16px; border-top:1px solid var(--line)}
+/* Keep native radio grouping and keyboard behaviour. The entire label is the target. */
+.af-xero .af-option input {position:absolute; width:1px; height:1px; clip-path:inset(50%); margin:0; padding:0; border:0}
+.af-xero .af-option > span {flex:1; min-width:0}
+.af-xero .af-option .af-description {color:var(--secondary)}
+.af-xero .af-option strong {font-weight:600}
+.af-xero .af-option:has(input:enabled:not(:checked)):hover {background:var(--surface); border-color:color-mix(in srgb,currentColor 32%,transparent)}
+.af-xero .af-option:has(input:disabled) {opacity:.6; cursor:default}
+.af-xero .af-option:has(input:focus-visible) {outline:2px solid var(--af-orange); outline-offset:3px}
+.af-xero .af-option:has(input:checked) {border-color:var(--af-orange); background:color-mix(in srgb,var(--af-orange) 9%,transparent)}
+.af-xero .af-option:has(input:checked)::after {content:""; flex:none; width:7px; height:14px; border:solid var(--af-orange); border-width:0 2px 2px 0; transform:rotate(45deg); margin:-4px 6px 0 auto}
+@media (forced-colors:active) {
+  .af-xero .af-option:has(input:checked),.af-xero .af-option:has(input:checked)::after {border-color:Highlight}
+}

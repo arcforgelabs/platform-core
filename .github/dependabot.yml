@@ -28,6 +28,7 @@ updates:
       - /extensions/local-browser
       - /extensions/maintenance
       - /extensions/model-instructions
+      - /extensions/xero
     schedule:
       interval: weekly
       day: monday

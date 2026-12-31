@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "xero": {
+      "command": "bash",
+      "args": ["-lc", "exec \"$HOME/repos/platform-core/extensions/xero/connector/mcp/xero-mcp\" run"]
+    }
+  }
+}
