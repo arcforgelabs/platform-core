@@ -24,7 +24,7 @@ to the plugin workflow. Require a passing build before publishing a package.
 From the repository root, run `python3 extensions/refresh-openclaw.py 2026.12.24`
 with Node 24 and npm 11. Substitute the stable version you want to test.
 The command updates the development pin, build metadata and lockfiles for
-Bitwarden, Connector, Fergus, Flow and HubSpot. It keeps the minimum host
+Bitwarden, Connector, Fergus, Flow, HubSpot and Xero. It keeps the minimum host
 versions unchanged. Artifact Review requires an exact host version and
 needs a separate compatibility review before its SDK changes.
 
