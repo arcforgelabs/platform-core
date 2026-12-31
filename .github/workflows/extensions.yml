@@ -33,8 +33,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: review and Fergus
-            plugins: artifact-review fergus xero
+          - group: Fergus and Xero
+            plugins: fergus xero
           - group: accounts and support
             plugins: connector flow hubspot
           - group: desktop and tools
@@ -70,7 +70,7 @@ jobs:
           npm ci --prefix extensions/release --ignore-scripts --no-audit --no-fund
           for plugin in $PLUGINS; do
             case "$plugin" in
-              artifact-review|fergus|hubspot|local-browser|maintenance|model-instructions|xero)
+              fergus|hubspot|local-browser|maintenance|model-instructions|xero)
                 bash extensions/release/check.sh "$plugin" "$RUNNER_TEMP/$plugin" ;;
             esac
           done

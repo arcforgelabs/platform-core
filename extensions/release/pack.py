@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "extensions/release/node_modules/.bin/clawhub"
 # Directory, existing scoped name suffix and installed OpenClaw ID.
 PLUGINS = {
-    "artifact-review": ("openclaw-artifact-review", "arcforgelabs-artifact-review"),
     "fergus": ("openclaw-fergus", "arcforgelabs-fergus"),
     "hubspot": ("openclaw-hubspot", "arcforgelabs-hubspot"),
     "local-browser": ("openclaw-robo-local-browser", "arcforgelabs-robo-local-browser"),
@@ -60,8 +59,8 @@ def check_update(name, runtime, candidate):
 
 
 def stage(src, dest, commit):
-    # These compilers already verify SDK, build receipts and input/output hashes.
-    if src.name in ("artifact-review", "fergus"):
+    # Fergus already verifies SDK, build receipts and input/output hashes.
+    if src.name == "fergus":
         subprocess.run(["python3", "-BI", "scripts/stage-release.py", "--output", dest],
                        cwd=src, check=True)
         return

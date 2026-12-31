@@ -17,7 +17,6 @@ updates:
   # Active plugins only. Add new plugins when enabling their test jobs.
   - package-ecosystem: npm
     directories:
-      - /extensions/artifact-review
       - /extensions/bitwarden
       - /extensions/chatwoot
       - /extensions/connector

@@ -7,7 +7,7 @@ on:
         description: Plugin to check or update
         required: true
         type: choice
-        options: [artifact-review, fergus, hubspot, local-browser, maintenance, model-instructions, xero]
+        options: [fergus, hubspot, local-browser, maintenance, model-instructions, xero]
       publish:
         description: Request approval to publish a newer version
         type: boolean
@@ -41,7 +41,7 @@ jobs:
       - name: Test and build from this commit
         run: |
           case "$PLUGIN" in
-            artifact-review|fergus|hubspot|local-browser|maintenance|model-instructions|xero) ;;
+            fergus|hubspot|local-browser|maintenance|model-instructions|xero) ;;
             *) exit 1 ;;
           esac
           cd "extensions/$PLUGIN"

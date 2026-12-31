@@ -7,6 +7,13 @@ import pack
 
 
 class Updates(unittest.TestCase):
+    def test_active_release_choices(self):
+        active = {"fergus", "hubspot", "local-browser", "maintenance", "model-instructions", "xero"}
+        self.assertEqual(set(pack.PLUGINS), active)
+        workflow = (pack.ROOT / ".github/workflows/clawhub.yml").read_text()
+        choices, = [line.strip() for line in workflow.splitlines() if line.strip().startswith("options:")]
+        self.assertEqual(set(choices.removeprefix("options: [").removesuffix("]").split(", ")), active)
+
     def test_preserve_listing_and_require_new_version(self):
         name = "@arcforgelabs/openclaw-robo-local-browser"
         runtime = "arcforgelabs-robo-local-browser"
