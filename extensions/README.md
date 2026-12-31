@@ -30,3 +30,9 @@ needs a separate compatibility review before its SDK changes.
 
 Review the dependency changes together in one pull request. Check the plugin
 builds and tests before merging. The command does not publish packages.
+
+Dependabot proposes weekly updates across the active plugin directories in
+[its configuration](../.github/dependabot.yml). Keep that list in sync with
+the test matrix. For OpenClaw bumps, run the grouped command above before
+merging so build metadata stays current. Run each affected build and commit
+any regenerated dashboard paths in `openclaw.plugin.json` with the lockfiles.
