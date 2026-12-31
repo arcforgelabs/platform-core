@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { KeyRound, Server, LockKeyhole, Clock3 } from 'lucide-react'
 import { demo, getJson, sendJson, useMe, useClaws } from '@/lib/api'
 import { type ClawBackups, useBackups } from '@/lib/console-api'
+import { diagnosticsTarget } from '@/lib/diagnostics-target'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -288,7 +289,7 @@ function AgentSupport({ box }: { box: ClawBackups }) {
         </Button>
       )}
       <SupportDialog box={box} open={open} onOpenChange={setOpen} />
-      {box.claw === 'cz9x94' && <ReefRpc />}
+      {box.claw === diagnosticsTarget && <ReefRpc />}
     </div>
   )
 }

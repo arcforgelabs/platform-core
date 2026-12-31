@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { ReefRpc } from './reef-rpc'
 
+vi.mock('@/lib/diagnostics-target', () => ({ diagnosticsTarget: 'c7k2mq' }))
+
 afterEach(() => vi.unstubAllGlobals())
 const screen = (staff = false) =>
   render(
@@ -15,7 +17,7 @@ it('opens and ends a separate grant without asking for SSH', async () => {
   let until: number | null = null
   const writes: string[] = []
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
-    expect(path).toBe('/api/claws/cz9x94/diagnostics')
+    expect(path).toBe('/api/claws/c7k2mq/diagnostics')
     if (options.method) {
       writes.push(options.method)
       expect(JSON.parse(String(options.body))).toEqual({ version })
@@ -85,6 +87,9 @@ it('keeps a typed reply separate from granting access and allows early closure',
       />
     </QueryClientProvider>
   )
+  await expect
+    .element(s.getByText('Channel diagnostics · c7k2mq'))
+    .toBeVisible()
   await s.getByRole('button', { name: 'Decline and reply' }).click()
   expect(decline).toHaveBeenCalledOnce()
   expect(writes).toEqual([])
