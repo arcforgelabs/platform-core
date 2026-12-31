@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { demo, getJson, sendJson } from '@/lib/api'
+import { diagnosticsTarget } from '@/lib/diagnostics-target'
 import { Button } from '@/components/ui/button'
 
 type Status = {
@@ -51,7 +52,7 @@ export function ReefRpc({
 
   const path = staff
     ? '/api/staff/reef-diagnostics'
-    : '/api/claws/cz9x94/diagnostics'
+    : `/api/claws/${diagnosticsTarget}/diagnostics`
   const query = useQuery({
     queryKey: ['reef-rpc', path],
     enabled: !demo,
@@ -130,7 +131,9 @@ export function ReefRpc({
   return (
     <div className='grid w-full gap-2 rounded-lg border p-3 text-sm'>
       <p className='font-medium'>
-        {invite ? 'Channel diagnostics · cz9x94' : 'Channel diagnostics'}
+        {invite
+          ? `Channel diagnostics · ${diagnosticsTarget}`
+          : 'Channel diagnostics'}
       </p>
       {invite && active && data.until && (
         <p className='font-mono text-xs'>

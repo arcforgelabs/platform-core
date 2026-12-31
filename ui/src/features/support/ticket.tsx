@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { ApiError } from '@/lib/api'
+import { diagnosticsTarget } from '@/lib/diagnostics-target'
 import { since } from '@/lib/format'
 import {
   threadPath,
@@ -509,8 +510,8 @@ export function TicketBody({
                     )}
                   </div>
                   {!staff &&
-                    live.account === 'cz9x94' &&
-                    live.box === 'cz9x94' &&
+                    live.account === diagnosticsTarget &&
+                    live.box === diagnosticsTarget &&
                     live.source === 'console' &&
                     request && (
                       <>

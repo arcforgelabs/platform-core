@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { diagnosticsTarget } from '@/lib/diagnostics-target'
 import { type StaffAccount } from '@/lib/staff-api'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -222,7 +223,9 @@ export function AccountWorkspace({
                     {box.label}
                   </h4>
                   <BoxStatus status={box.status} />
-                  {id === 'cz9x94' && box.id === 'cz9x94' && <ReefRpc staff />}
+                  {id === diagnosticsTarget && box.id === diagnosticsTarget && (
+                    <ReefRpc staff />
+                  )}
                 </div>
                 <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t pt-4 text-sm'>
                   <dt className='text-muted-foreground'>Computer ID</dt>
