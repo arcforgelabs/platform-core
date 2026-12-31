@@ -1,6 +1,7 @@
 import { vi, afterEach, beforeEach, expect, it } from 'vitest'
 import { platformContactIdentifier } from '../chatwoot-api'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory } from '../keycloak'
 import { migratedD1 } from '../pg/d1-migrated'
 import { handleRunner } from '../runner'
@@ -16,13 +17,13 @@ afterEach(async () => {
 const owner = '11111111-1111-4111-8111-111111111111'
 const staff = '22222222-2222-4222-8222-222222222222'
 const origin = 'https://console.example'
-const customer = '/api/claws/cz9x94/diagnostics'
+const customer = `/api/claws/${installation.diagnosticsBox}/diagnostics`
 const desk = '/api/staff/reef-diagnostics'
 let member = true
 let group = 'staff/support'
 const dir = {
   roleOf: async (a: string, u: string) =>
-    a === 'cz9x94' && u === owner
+    a === installation.diagnosticsBox && u === owner
       ? 'owner'
       : a === 'c11111' && u === staff
         ? 'member'
@@ -30,7 +31,10 @@ const dir = {
   verifiedMemberInAnyGroup: async (a: string, u: string, paths: string[]) =>
     member && a === 'c11111' && u === staff && paths.includes(group),
 } as unknown as AccountsDirectory
-const env = (name = 'cz9x94', account = 'cz9x94') =>
+const env = (
+  name = installation.diagnosticsBox,
+  account = installation.diagnosticsBox
+) =>
   ({
     ACCESS_TEAM_DOMAIN: 'https://team.cloudflareaccess.com',
     ACCESS_AUD: 'aud',
@@ -38,7 +42,7 @@ const env = (name = 'cz9x94', account = 'cz9x94') =>
     RUNNER_ACCESS_AUD: 'runner',
     RUNNER_CLIENT_ID: 'runner.access',
     STAFF_ACCOUNT_ID: 'c11111',
-    REEF_DIAGNOSTICS: 'cz9x94',
+    REEF_DIAGNOSTICS: installation.diagnosticsBox,
     CHECKOUT_DB: store.d1,
     CLAWS: {
       get: async () =>
@@ -114,7 +118,7 @@ it.each(['staff/support', 'owners'])(
     const { job } = (await (await runner('next')).json()) as {
       job: Record<string, unknown>
     }
-    expect(job.box).toBe('cz9x94')
+    expect(job.box).toBe(installation.diagnosticsBox)
     expect((await runner('claim', { ...job, box: 'c22222' })).ok).toBe(false)
     expect(await (await runner('claim', job)).json()).toEqual({ claimed: true })
     expect(await (await runner('claim', job)).json()).toEqual({
@@ -152,8 +156,7 @@ it.each(['staff/support', 'owners'])(
 
 it('accepts the current linked Chatwoot request only on a customer click', async () => {
   const at = Math.floor(Date.now() / 1000) - 5
-  const body =
-    'Pat asks to check channel connections on cz9x94 for 15 minutes to find missed replies. No messages or SSH access. Chat #19'
+  const body = `Pat asks to check channel connections on ${installation.diagnosticsBox} for 15 minutes to find missed replies. No messages or SSH access. Chat #19`
   const e = {
     ...env(),
     CHATWOOT_BRIDGE_ACCOUNT_ID: '3',
@@ -167,7 +170,7 @@ it('accepts the current linked Chatwoot request only on a customer click', async
   const db = store.d1
   await db
     .prepare(
-      "INSERT INTO support_tickets(id,account_id,box_id,title,opened_by,opened_name,source,created_at,updated_at) VALUES('s111111111','cz9x94','cz9x94','Help',?,'Owner','console',?,?)"
+      `INSERT INTO support_tickets(id,account_id,box_id,title,opened_by,opened_name,source,created_at,updated_at) VALUES('s111111111','${installation.diagnosticsBox}','${installation.diagnosticsBox}','Help',?,'Owner','console',?,?)`
     )
     .bind(owner, at * 1000, at * 1000)
     .run()
@@ -182,7 +185,10 @@ it('accepts the current linked Chatwoot request only on a customer click', async
     )
     .bind(body, at * 1000)
     .run()
-  const identifier = await platformContactIdentifier('cz9x94', owner)
+  const identifier = await platformContactIdentifier(
+    installation.diagnosticsBox,
+    owner
+  )
   let verified = false
   let forwarded = true
   let sender = 'Other'
@@ -330,8 +336,8 @@ it.each([
         )
       if (change === 'membership') member = false
       const e = env(
-        change === 'rename' ? 'c22222' : 'cz9x94',
-        change === 'transfer' ? 'c22222' : 'cz9x94'
+        change === 'rename' ? 'c22222' : installation.diagnosticsBox,
+        change === 'transfer' ? 'c22222' : installation.diagnosticsBox
       )
       expect((await runner('current', job, undefined, e)).status).toBe(409)
       expect((await runner('finish', job, result, e)).status).toBe(409)

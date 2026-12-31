@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 
 // The grant routes against an in-memory directory and table. Only an Owner
 // of the staff account may read or change a grant; each change is audited.
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const CUSTOMER = 'c7k2mq'
 const ME = '154503e8-c46d-48e2-80f3-a6e05ee4278b'
 const ORIGIN = 'https://console.example'

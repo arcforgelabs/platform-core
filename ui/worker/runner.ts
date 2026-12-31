@@ -59,6 +59,7 @@ import { gatewayCheck, type BoxStatusEnv } from './box-status'
 import { trialFrom, type CheckoutEnv } from './checkout'
 import { consoleData, pgBackupData, pgSetupData, trialData } from './data'
 import type { ConsoleDb } from './db'
+import { installation } from './installation'
 import { BackupRefused, fetchBackup, listBackups, restore } from './pg/backup'
 import { copy, copyBack, CopyRefused, setup } from './pg/setup'
 import { POINT_KEY } from './routes/backups'
@@ -158,7 +159,7 @@ async function supportReceipt(db: ConsoleDb, requestId: string | null) {
         SELECT id AS request_id, account_id, box_id, kind, state,
                requested_by, requested_at, updated_at
         FROM backup_requests
-        WHERE account_id = 'cz9x90' AND box_id = 'cz9x90' AND kind = 'support'
+        WHERE account_id = '${installation.staffAccount}' AND box_id = '${installation.staffAccount}' AND kind = 'support'
           AND requested_at >= ?1 AND requested_at < ?2
           AND (CAST(?3 AS TEXT) IS NULL OR id = CAST(?3 AS TEXT))
         LIMIT 2
@@ -221,12 +222,12 @@ export async function target2Built(env: RunnerEnv) {
   return !!(await db
     .prepare(
       `SELECT 1 AS ok FROM checkout_orders o JOIN runner_orders r ON o.id=r.order_id
-    WHERE o.id=? AND o.account_id='cz9x93' AND o.created_by=? AND o.origin='prepaid-sandbox'
+    WHERE o.id=? AND o.account_id='${installation.trialAccount}' AND o.created_by=? AND o.origin='prepaid-sandbox'
     AND o.request_livemode=0 AND o.sku='personal' AND o.price_id=? AND o.paid_at>=? AND o.paid_at<?
-    AND o.selection=? AND r.box_id='cz9x93' AND r.state='built' AND r.stage=9
+    AND o.selection=? AND r.box_id='${installation.trialAccount}' AND r.state='built' AND r.stage=9
     AND NOT EXISTS(SELECT 1 FROM runner_halt WHERE id=1)
     AND NOT EXISTS(SELECT 1 FROM stripe_events WHERE order_id=o.id)
-    AND NOT EXISTS(SELECT 1 FROM box_removals WHERE order_id=o.id OR box_id='cz9x93')`
+    AND NOT EXISTS(SELECT 1 FROM box_removals WHERE order_id=o.id OR box_id='${installation.trialAccount}')`
     )
     .bind(
       p.order,
@@ -376,7 +377,7 @@ export async function handleRunner(
       const id = new RegExp('^' + UUID + '$')
       if (
         pin.order !== expiry[1] ||
-        pin.account !== 'cz9x93' ||
+        pin.account !== installation.trialAccount ||
         typeof pin.uid !== 'string' ||
         !id.test(pin.uid) ||
         pin.uid === pin.order ||
@@ -405,7 +406,7 @@ export async function handleRunner(
         (id,account_id,box_id,order_id,requested_by,requested_at,updated_at)
         SELECT ?1,o.account_id,r.box_id,o.id,'target2-expiry',?2,?2
         FROM checkout_orders o JOIN runner_orders r ON r.order_id=o.id
-        WHERE o.id=?3 AND o.account_id='cz9x93' AND o.created_by=?4
+        WHERE o.id=?3 AND o.account_id='${installation.trialAccount}' AND o.created_by=?4
         AND o.origin='prepaid-sandbox' AND o.request_livemode=0 AND o.sku='personal'
         AND o.price_id=?5 AND o.paid_at>=?6 AND o.paid_at<?7
         AND r.state='built' AND r.stage=9 AND r.box_id=?8 AND o.selection=?9
@@ -434,7 +435,7 @@ export async function handleRunner(
         .run()
       const row = await db
         .prepare(
-          "SELECT id,requested_by FROM box_removals WHERE order_id=? AND box_id=? AND account_id='cz9x93'"
+          `SELECT id,requested_by FROM box_removals WHERE order_id=? AND box_id=? AND account_id='${installation.trialAccount}'`
         )
         .bind(pin.order, box)
         .first<{ id: string; requested_by: string }>()
@@ -848,7 +849,7 @@ async function dueReviews(db: ConsoleDb) {
     .prepare(
       `SELECT id AS removal_id,order_id,account_id,box_id,updated_at AS removed_at FROM box_removals
  WHERE state='removed' AND stage=8 AND updated_at>0 AND updated_at<=? AND EXISTS (SELECT 1 FROM checkout_orders o WHERE o.id=box_removals.order_id
- AND o.account_id=box_removals.account_id AND o.account_id='cz9x93' AND o.origin='prepaid-sandbox' AND o.request_livemode=0
+ AND o.account_id=box_removals.account_id AND o.account_id='${installation.trialAccount}' AND o.origin='prepaid-sandbox' AND o.request_livemode=0
  AND o.paid_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM stripe_events e WHERE e.order_id=o.id))
  ORDER BY updated_at,id`
     )
@@ -885,7 +886,7 @@ async function reportRemoval(
     const result = await db
       .prepare(
         `UPDATE box_removals SET stage=9 WHERE id=? AND state='removed' AND stage=8 AND updated_at>0 AND updated_at<=? AND EXISTS (SELECT 1 FROM checkout_orders o WHERE o.id=box_removals.order_id
- AND o.account_id=box_removals.account_id AND o.account_id='cz9x93' AND o.origin='prepaid-sandbox' AND o.request_livemode=0
+ AND o.account_id=box_removals.account_id AND o.account_id='${installation.trialAccount}' AND o.origin='prepaid-sandbox' AND o.request_livemode=0
  AND o.paid_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM stripe_events e WHERE e.order_id=o.id))`
       )
       .bind(id, Date.now() - retentionMs)
@@ -1051,7 +1052,7 @@ async function claimPartial(
   const uuid = new RegExp('^' + UUID + '$')
   const sha = /^[a-f0-9]{40}$/
   if (
-    pin.account !== 'cz9x93' ||
+    pin.account !== installation.trialAccount ||
     pin.order !== id ||
     typeof pin.uid !== 'string' ||
     !uuid.test(pin.uid) ||
@@ -1069,7 +1070,7 @@ async function claimPartial(
     data.order.account_id !== pin.account ||
     data.order.livemode !== false ||
     data.order.sku !== 'personal' ||
-    data.box !== 'cz9x93' ||
+    data.box !== installation.trialAccount ||
     data.build !== 'standard' ||
     data.cut !== pin.candidate ||
     data.test_candidate !== pin.candidate ||
@@ -1100,12 +1101,12 @@ async function claimPartial(
   const result = await db
     .prepare(
       `UPDATE runner_orders SET state='halted',progress=?1,updated_at=?2
-    WHERE order_id=?3 AND box_id='cz9x93' AND progress=?4 AND stage BETWEEN 3 AND 8
+    WHERE order_id=?3 AND box_id='${installation.trialAccount}' AND progress=?4 AND stage BETWEEN 3 AND 8
     AND (state='halted' OR (state='building' AND CAST(?2 AS BIGINT)>=CAST(?7 AS BIGINT)))
     AND NOT EXISTS(SELECT 1 FROM runner_halt WHERE id=1)
-    AND NOT EXISTS(SELECT 1 FROM box_removals WHERE box_id='cz9x93' OR order_id=?3)
+    AND NOT EXISTS(SELECT 1 FROM box_removals WHERE box_id='${installation.trialAccount}' OR order_id=?3)
     AND NOT EXISTS(SELECT 1 FROM stripe_events WHERE order_id=?3)
-    AND EXISTS(SELECT 1 FROM checkout_orders WHERE id=?3 AND account_id='cz9x93'
+    AND EXISTS(SELECT 1 FROM checkout_orders WHERE id=?3 AND account_id='${installation.trialAccount}'
       AND created_by=?5 AND sku='personal' AND origin='prepaid-sandbox'
       AND request_livemode=0 AND paid_at>=?6 AND paid_at<?7 AND selection=?8 AND price_id=?9)`
     )

@@ -1,5 +1,6 @@
 import type { CheckoutEnv } from '../checkout'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import { prepaidOrder } from './prepaid-order'
 
 // Only the reviewed, short-lived deployment can supply this tuple. No
@@ -22,7 +23,7 @@ export function trialOnly(env: CheckoutEnv) {
     env.PAYG_TEST_SIGNATURE,
     env.PAYG_TEST_METER,
   ].some((x) => x !== undefined)
-    ? 'cz9x93'
+    ? installation.trialAccount
     : undefined
 }
 export function bindTrial(
@@ -53,7 +54,7 @@ export function bindTrial(
     )
       return
     if (
-      s.account !== 'cz9x93' ||
+      s.account !== installation.trialAccount ||
       !uuid.test(s.uid) ||
       !uuid.test(s.order) ||
       s.uid === s.order ||

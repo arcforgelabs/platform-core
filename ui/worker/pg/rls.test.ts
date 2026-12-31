@@ -3,6 +3,7 @@
 // its account filter, and neither login reads anything by itself.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { pgDatabase, type ConsoleDb } from '../db'
+import { installation } from '../installation'
 import { testPools, type TestPools } from './test-pool'
 
 let pools: TestPools
@@ -59,16 +60,16 @@ describe('row-level security', () => {
   it('limits Reef permission to its account and box and keeps jobs private', async () => {
     const reef = pgDatabase(pools.app, {
       role: 'app',
-      account: 'cz9x94',
-      boxes: ['cz9x94'],
+      account: installation.diagnosticsBox,
+      boxes: [installation.diagnosticsBox],
     })
     const unassigned = pgDatabase(pools.app, {
       role: 'app',
-      account: 'cz9x94',
+      account: installation.diagnosticsBox,
       boxes: [],
     })
     const insert = `INSERT INTO rpc_grants (account_id, box_id, id, action, approved_by, starts_ms, ends_ms)
-      VALUES ('cz9x94', 'cz9x94', 'grant', 'support.channels.status', 'owner', 1, 2)`
+      VALUES ('${installation.diagnosticsBox}', '${installation.diagnosticsBox}', 'grant', 'support.channels.status', 'owner', 1, 2)`
     await expect(a.prepare(insert).run()).rejects.toThrow(/row-level security/)
     await reef.prepare(insert).run()
     for (const other of [a, unassigned]) {

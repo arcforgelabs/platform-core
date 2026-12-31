@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Identity } from './access'
 import { handleApi, type Env } from './index'
+import { installation } from './installation'
 import type { AccountsDirectory, Role } from './keycloak'
 import { authorizeStaff, needsStepUp, staffAllowed } from './staff'
 
 // Citadel staff roles: a staff admin is an Owner of the Arc Forge account; a
 // Support person is in its staff/support group. Big actions need the
 // step-up path with a security key.
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const ME = '154503e8-c46d-48e2-80f3-a6e05ee4278b'
 const ORIGIN = 'https://console.example'
 

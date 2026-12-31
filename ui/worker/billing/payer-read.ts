@@ -1,6 +1,7 @@
 import type { Identity } from '../access'
 import { allowed, HttpError } from '../authz'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import type { AccountsDirectory } from '../keycloak'
 
 type Discovery =
@@ -26,7 +27,10 @@ export async function discoverPayer(
   account: string,
   systemDb: ConsoleDb
 ): Promise<Discovery> {
-  if (!/^c[0-9a-hjkmnp-tv-z]{5}$/.test(account) || account === 'cz9x91')
+  if (
+    !/^c[0-9a-hjkmnp-tv-z]{5}$/.test(account) ||
+    account === installation.excludedPayer
+  )
     throw new HttpError(404, 'not found')
   // roleOf may repair membership. Discovery must never create an owner.
   if (

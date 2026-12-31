@@ -1,6 +1,7 @@
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet } from 'jose'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import worker, { handleApi, type Env } from './index'
+import { installation } from './installation'
 import {
   archiveAccessSession,
   archiveFresh,
@@ -183,7 +184,7 @@ describe('GET /auth/sign-in', () => {
 })
 
 describe('Archive step-up with Cloudflare Access', () => {
-  const box = 'cz9x90'
+  const box = installation.staffAccount
   const assertion = 'fixture-access-session'
   const request = new Request(
     `${ORIGIN}/auth/sign-in?archive=${box}&to=/agents`,

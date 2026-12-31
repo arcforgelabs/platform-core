@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
@@ -28,7 +29,7 @@ const setup = (initialStaffRole: Role | null = null, support = false) => {
   const renameAccount = vi.fn(async () => {})
   const dir = {
     roleOf: async (account: string, uid: string) =>
-      account === 'cz9x90'
+      account === installation.staffAccount
         ? staffRole
         : account === 'c7k2mq'
           ? (roles[uid] ?? null)
@@ -62,7 +63,7 @@ const setup = (initialStaffRole: Role | null = null, support = false) => {
         ACCESS_AUD: 'aud',
         STEP_UP_AUD: 'high-aud',
         CONSOLE_ORIGIN: ORIGIN,
-        STAFF_ACCOUNT_ID: 'cz9x90',
+        STAFF_ACCOUNT_ID: installation.staffAccount,
         CHECKOUT_DB: db,
       } as unknown as Env,
       {

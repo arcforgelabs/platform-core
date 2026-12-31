@@ -21,6 +21,7 @@ import {
   openAccount,
   type CheckoutEnv,
 } from './checkout'
+import { installation } from './installation'
 
 const origin = 'https://console.example'
 const secret = 'whsec_synthetic'
@@ -976,13 +977,17 @@ describe('account order with a grant', () => {
   afterAll(() => vi.unstubAllGlobals())
 
   it('binds one simulated purchase to the named owner without inheriting live tax or grants', async () => {
-    const t = setup(true, { 'cz9x90/personal': 'other' }, 'draft')
+    const t = setup(
+      true,
+      { [`${installation.staffAccount}/personal`]: 'other' },
+      'draft'
+    )
     const email = 'test@example.org'
     const buyer = Buffer.from(
       await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email))
     ).toString('hex')
     const g = {
-      account: 'cz9x90',
+      account: installation.staffAccount,
       buyer,
       order: crypto.randomUUID(),
       price: 'price_test',
@@ -1146,10 +1151,13 @@ describe('account order with a grant', () => {
       (await accountProducts(t.env, account))[0].on_sale
     const t = setup(
       true,
-      { 'cz9x90/team-server': 'ours', 'other/team-server': 'other' },
+      {
+        [`${installation.staffAccount}/team-server`]: 'ours',
+        'other/team-server': 'other',
+      },
       'draft'
     )
-    expect(await onSale(t, 'cz9x90')).toBe(true)
+    expect(await onSale(t, installation.staffAccount)).toBe(true)
     // The grant's coupon covers another product only.
     expect(await onSale(t, 'other')).toBe(false)
     // A first box has no account, so no grant.
@@ -1159,8 +1167,12 @@ describe('account order with a grant', () => {
   })
 
   it('puts the coupon of the grant on the session; no code is typed', async () => {
-    const t = setup(true, { 'cz9x90/team-server': 'ours' }, 'draft')
-    expect(await t.order('cz9x90')).toBe(200)
+    const t = setup(
+      true,
+      { [`${installation.staffAccount}/team-server`]: 'ours' },
+      'draft'
+    )
+    expect(await t.order(installation.staffAccount)).toBe(200)
     expect(t.sent).toHaveLength(1)
     expect(t.sent[0].get('discounts[0][coupon]')).toBe('co_ours')
     expect(t.sent[0].get('allow_promotion_codes')).toBeNull()
@@ -1173,11 +1185,11 @@ describe('account order with a grant', () => {
     for (const grants of [
       {},
       { 'c9other/team-server': 'ours' },
-      { 'cz9x90/team-server': 'other' },
-      { 'cz9x90/team-server': 'gone' },
+      { [`${installation.staffAccount}/team-server`]: 'other' },
+      { [`${installation.staffAccount}/team-server`]: 'gone' },
     ] as Record<string, string>[]) {
       const t = setup(true, grants, 'draft')
-      expect(await t.order('cz9x90')).toBe(403)
+      expect(await t.order(installation.staffAccount)).toBe(403)
       expect(await t.order(null)).toBe(403)
       expect(t.sent).toHaveLength(0)
       expect(t.rows).toHaveLength(0)
@@ -1205,8 +1217,13 @@ describe('account order with a grant', () => {
   })
 
   it('still sells a fully waived live order before the tax rate is placed', async () => {
-    const t = setup(true, { 'cz9x90/team-server': 'ours' }, 'draft', false)
-    expect(await t.order('cz9x90')).toBe(200)
+    const t = setup(
+      true,
+      { [`${installation.staffAccount}/team-server`]: 'ours' },
+      'draft',
+      false
+    )
+    expect(await t.order(installation.staffAccount)).toBe(200)
     expect(t.sent[0].get('line_items[0][tax_rates][0]')).toBeNull()
   })
 
@@ -1218,12 +1235,12 @@ describe('account order with a grant', () => {
     ]) {
       const t = setup(
         true,
-        { 'cz9x90/team-server': 'ours' },
+        { [`${installation.staffAccount}/team-server`]: 'ours' },
         'draft',
         false,
         waiver
       )
-      expect(await t.order('cz9x90')).toBe(503)
+      expect(await t.order(installation.staffAccount)).toBe(503)
       expect(t.sent).toHaveLength(0)
       expect(t.rows).toHaveLength(0)
     }

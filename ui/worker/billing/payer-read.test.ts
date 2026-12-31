@@ -2,6 +2,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { consoleData } from '../data'
+import { installation } from '../installation'
 import type { AccountsDirectory } from '../keycloak'
 import { discoverPayer } from './payer-read'
 
@@ -45,9 +46,9 @@ it('checks live ownership and refuses conflicting or incomplete links on the act
     expect(inGroup).not.toHaveBeenCalled()
     inGroup.mockResolvedValue(false)
     await expect(read()).rejects.toMatchObject({ status: 404 })
-    await expect(discoverPayer(dir, owner, 'cz9x91', db)).rejects.toMatchObject(
-      { status: 404 }
-    )
+    await expect(
+      discoverPayer(dir, owner, installation.excludedPayer, db)
+    ).rejects.toMatchObject({ status: 404 })
     expect(prepare).not.toHaveBeenCalled()
     inGroup.mockResolvedValue(true)
     expect(await read()).toEqual({ state: 'unlinked', account })

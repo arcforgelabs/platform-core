@@ -2,11 +2,12 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 
 // Citadel search and the account card, against a real D1 table, the box
 // list and an in-memory directory. Staff only; both routes only read.
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const ADMIN = '11111111-1111-4111-8111-111111111111'
 const SUPPORT = '22222222-2222-4222-8222-222222222222'
 const CUSTOMER = '33333333-3333-4333-8333-333333333333'

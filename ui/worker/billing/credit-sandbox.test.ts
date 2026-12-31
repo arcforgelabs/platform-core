@@ -2,6 +2,7 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import Stripe from 'stripe'
 import { expect, it, vi } from 'vitest'
+import { installation } from '../installation'
 import { parseCreditAmount, quoteCredits } from './credit-quote'
 import { creditSandbox } from './credit-sandbox'
 
@@ -91,7 +92,7 @@ it.each([
               service: 'prod_service',
             }
           : undefined,
-        creditProductId: '00000000-0000-4000-8000-000000000002',
+        creditProductId: installation.sandboxCreditProduct,
       }
       const receiver = creditSandbox(b)
       let wrongTotal = false,
@@ -227,7 +228,7 @@ it.each([
       ).rejects.toThrow()
       await expect(receiver.start()).rejects.toThrow()
       expect(lookups).toBe(1)
-      card = '00000000-0000-4000-8000-000000000003'
+      card = installation.sandboxRateCard
       if (volume) await expect(receiver.start(499)).rejects.toThrow()
       topup = (await receiver.start(volume ? 10000 : undefined)).topup_id
       await expect(receiver.start(volume ? 10000 : undefined)).rejects.toThrow()

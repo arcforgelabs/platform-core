@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Env } from '../index'
+import { installation } from '../installation'
 import {
   Target2Pair,
   Pair,
@@ -109,7 +110,7 @@ it('requires distinct service identities and chooses them by exact path', async 
     PAYG_TEST_SETTINGS: JSON.stringify({
       order,
       uid,
-      account: 'cz9x93',
+      account: installation.trialAccount,
       candidate,
       start: now - 100,
       expires: now + 3000000,
@@ -185,7 +186,7 @@ it('upgrades two authenticated sessions on one object and refuses a removed orde
       PAYG_TEST_SETTINGS: JSON.stringify({
         order,
         uid,
-        account: 'cz9x93',
+        account: installation.trialAccount,
         candidate,
         start,
         expires: start + 3000000,

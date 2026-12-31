@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { installation } from './installation'
 import {
   alarmFor,
   breakglassDelayMs,
@@ -21,7 +22,11 @@ const iso = (ms: number) => new Date(ms).toISOString()
 const customer = (over: Partial<Grant> = {}): Grant => ({
   lane: 'mirror',
   level: 'box.user',
-  scope: { kind: 'box', account: 'cz9x94', box: 'cz9x94' },
+  scope: {
+    kind: 'box',
+    account: installation.diagnosticsBox,
+    box: installation.diagnosticsBox,
+  },
   source: 'customer',
   role: 'support',
   holders: [],
@@ -50,7 +55,9 @@ describe('support grants', () => {
     expect(() => checkGrant(customer({ lane: 'deep' }), NOW)).toThrow(/lane/)
     expect(() =>
       checkGrant(
-        customer({ scope: { kind: 'account', account: 'cz9x94' } }),
+        customer({
+          scope: { kind: 'account', account: installation.diagnosticsBox },
+        }),
         NOW
       )
     ).toThrow(/box scope/)
@@ -58,7 +65,11 @@ describe('support grants', () => {
       checkGrant(
         customer({
           level: 'console.view',
-          scope: { kind: 'box', account: 'cz9x94', box: 'cz9x94' },
+          scope: {
+            kind: 'box',
+            account: installation.diagnosticsBox,
+            box: installation.diagnosticsBox,
+          },
         }),
         NOW
       )
@@ -179,12 +190,12 @@ describe('alarms', () => {
 describe('standing access setting', () => {
   it('uses the per-box switch over the account switch', () => {
     const s = { all: true, boxes: { b23456: false } }
-    expect(standingFor(s, 'cz9x94')).toBe(true)
+    expect(standingFor(s, installation.diagnosticsBox)).toBe(true)
     expect(standingFor(s, 'b23456')).toBe(false)
     expect(standingFor({ all: false, boxes: { b23456: true } }, 'b23456')).toBe(
       true
     )
-    expect(standingFor(null, 'cz9x94')).toBe(false)
+    expect(standingFor(null, installation.diagnosticsBox)).toBe(false)
   })
 
   it('has one big switch that clears the overrides', () => {
@@ -237,7 +248,7 @@ describe('records read from JSON', () => {
       checkGrant(
         customer({
           level: 'account.owner',
-          scope: { kind: 'account', account: 'cz9x94' },
+          scope: { kind: 'account', account: installation.diagnosticsBox },
           approval: { kind: 'staff-console', uid: STAFF },
         }),
         NOW
@@ -271,10 +282,22 @@ describe('records read from JSON', () => {
       checkGrant({ ...customer(), ...over } as unknown as Grant, NOW)
     expect(bad({ at: [iso(NOW)] })).toThrow(GrantError)
     expect(
-      bad({ scope: { kind: 'box', account: ['cz9x94'], box: 'cz9x94' } })
+      bad({
+        scope: {
+          kind: 'box',
+          account: [installation.diagnosticsBox],
+          box: installation.diagnosticsBox,
+        },
+      })
     ).toThrow(GrantError)
     expect(
-      bad({ scope: { kind: 'box', account: 'cz9x94', box: ['cz9x94'] } })
+      bad({
+        scope: {
+          kind: 'box',
+          account: installation.diagnosticsBox,
+          box: [installation.diagnosticsBox],
+        },
+      })
     ).toThrow(GrantError)
     expect(bad({ reason: 5 })).toThrow(GrantError)
     expect(bad({ level: '__proto__', lane: undefined })).toThrow(GrantError)
@@ -301,7 +324,11 @@ describe('records read from JSON', () => {
 })
 
 describe('stored grant lines', () => {
-  const box = { kind: 'box', account: 'cz9x94', box: 'cz9x94' } as const
+  const box = {
+    kind: 'box',
+    account: installation.diagnosticsBox,
+    box: installation.diagnosticsBox,
+  } as const
 
   it('round-trips a customer grant and a standing grant', () => {
     const g = customer()
@@ -339,7 +366,10 @@ describe('stored grant lines', () => {
   })
 
   it('never decodes standing Owner of the whole account', () => {
-    const account = { kind: 'account', account: 'cz9x94' } as const
+    const account = {
+      kind: 'account',
+      account: installation.diagnosticsBox,
+    } as const
     const ok = `1|account.owner|customer|${iso(NOW + 1000)}|${iso(NOW)}|${OWNER}|x`
     expect(decodeGrant(ok, account, NOW).level).toBe('account.owner')
     expect(() =>

@@ -29,6 +29,7 @@ import {
 } from './checkout'
 import { consoleData } from './data'
 import type { ConsoleDb } from './db'
+import { installation } from './installation'
 
 // The Stripe mode the credits run in, or null when the mode, the key and
 // the tax rates do not agree. A live top-up takes real money, so it needs
@@ -438,7 +439,7 @@ export async function linkExistingContract(
   if (
     typeof accountId !== 'string' ||
     !/^c[0-9a-hjkmnp-tv-z]{5}$/.test(accountId) ||
-    accountId === 'cz9x91' ||
+    accountId === installation.excludedPayer ||
     !ids.every((id) => typeof id === 'string' && UUID.test(id)) ||
     new Set(ids).size !== ids.length ||
     mc.ai_product_id != null ||

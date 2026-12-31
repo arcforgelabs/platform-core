@@ -1,6 +1,7 @@
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
+import { installation } from '../installation'
 import { ordersFrom } from '../routes/accounts'
 import { handleBilling } from '../routes/billing'
 import type { RouteContext } from '../routes/context'
@@ -108,7 +109,12 @@ it.each([false, true])(
         usage: [],
       }
       expect(
-        (await runner('wallet', { ...snapshot, account_id: 'cz9x93' })).status
+        (
+          await runner('wallet', {
+            ...snapshot,
+            account_id: installation.trialAccount,
+          })
+        ).status
       ).toBe(400)
       expect(
         (await runner('wallet', { ...snapshot, heldE8: 1000000001 })).status
@@ -237,7 +243,7 @@ it.each([false, true])(
         ).toBe(409)
       }
       for (const patch of [
-        { account_id: 'cz9x93' },
+        { account_id: installation.trialAccount },
         { expires_ms: now - 1 },
         { hourly_e8: -1 },
         { backup_hourly_e8: 2000000 },

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installation } from './installation'
 import { directoryFrom } from './keycloak'
 
 const env = {
@@ -46,8 +47,16 @@ describe('account names', () => {
       if (url.includes(`/members/${uid}/organizations`))
         return Promise.resolve(
           Response.json([
-            { id: 'o1', alias: 'cz9x90', name: 'Arc Forge (cz9x90)' },
-            { id: 'o2', alias: 'c7k2mq', name: 'Acme (cz9x90)' },
+            {
+              id: 'o1',
+              alias: installation.staffAccount,
+              name: `Arc Forge (${installation.staffAccount})`,
+            },
+            {
+              id: 'o2',
+              alias: 'c7k2mq',
+              name: `Acme (${installation.staffAccount})`,
+            },
           ])
         )
       if (url.includes('/groups'))
@@ -58,7 +67,7 @@ describe('account names', () => {
     })
     const accounts = await directoryFrom(env)!.accountsOf(uid)
     expect(accounts.map((a) => a.name).sort()).toEqual([
-      'Acme (cz9x90)',
+      `Acme (${installation.staffAccount})`,
       'Arc Forge',
     ])
   })
@@ -360,7 +369,9 @@ describe('staff support group', () => {
       if (url.endsWith('/token'))
         return Response.json({ access_token: 't', expires_in: 60 })
       if (url.includes('?q='))
-        return Response.json([{ id: 'o1', alias: 'cz9x90', name: 'Arc Forge' }])
+        return Response.json([
+          { id: 'o1', alias: installation.staffAccount, name: 'Arc Forge' },
+        ])
       if (url.includes(`/members/${uid}/groups`))
         return groups
           ? Response.json(groups)
@@ -372,7 +383,11 @@ describe('staff support group', () => {
   it('finds a member of staff/support only', async () => {
     keycloak([{ path: '/staff/support' }])
     expect(
-      await directoryFrom(env)!.inGroup('cz9x90', uid, 'staff/support')
+      await directoryFrom(env)!.inGroup(
+        installation.staffAccount,
+        uid,
+        'staff/support'
+      )
     ).toBe(true)
     for (const groups of [
       [{ path: '/support' }],
@@ -382,7 +397,11 @@ describe('staff support group', () => {
     ]) {
       keycloak(groups)
       expect(
-        await directoryFrom(env)!.inGroup('cz9x90', uid, 'staff/support')
+        await directoryFrom(env)!.inGroup(
+          installation.staffAccount,
+          uid,
+          'staff/support'
+        )
       ).toBe(false)
     }
   })
@@ -453,7 +472,7 @@ describe('staff support group changes', () => {
           return Response.json({ access_token: 't', expires_in: 60 })
         if (url.includes('?q=alias'))
           return Response.json([
-            { id: 'o1', alias: 'cz9x90', name: 'Arc Forge' },
+            { id: 'o1', alias: installation.staffAccount, name: 'Arc Forge' },
           ])
         const byPath = url.split('/groups/group-by-path/')[1]
         if (byPath) {
@@ -484,8 +503,8 @@ describe('staff support group changes', () => {
       }
     )
     const dir = directoryFrom(env)!
-    await dir.setInGroup('cz9x90', uid, 'staff/support', true)
-    await dir.setInGroup('cz9x90', uid, 'staff/support', false)
+    await dir.setInGroup(installation.staffAccount, uid, 'staff/support', true)
+    await dir.setInGroup(installation.staffAccount, uid, 'staff/support', false)
     const g = groups.get('staff/support')
     expect([...groups.keys()].sort()).toEqual(['staff', 'staff/support'])
     expect(writes).toEqual([

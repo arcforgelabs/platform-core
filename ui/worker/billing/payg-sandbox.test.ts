@@ -4,6 +4,7 @@ import Stripe from 'stripe'
 import { expect, it, vi } from 'vitest'
 import { handleCheckout } from '../checkout'
 import { consoleData } from '../data'
+import { installation } from '../installation'
 import { ordersFrom } from '../routes/accounts'
 import { handleRunner } from '../runner'
 import { beginPayg } from './payg-sandbox'
@@ -49,7 +50,7 @@ it('admits one Owner payment and reconciles a lost Metronome edit without double
     const commit = '88888888-8888-4888-8888-888888888888'
     const b = {
       trialStore: consoleData({ CHECKOUT_DB: db })!.system(),
-      account: 'cz9x93',
+      account: installation.trialAccount,
       uid: '33333333-3333-4333-8333-333333333333',
       origin: 'https://platform.arcforge.au',
       stripeAccount: 'acct_test',
@@ -121,7 +122,7 @@ it('admits one Owner payment and reconciles a lost Metronome edit without double
     }
     expect(
       ordersFrom({ PAYG_TEST_SIGNATURE: b.signingSecret }).prepaidOnly
-    ).toBe('cz9x93')
+    ).toBe(installation.trialAccount)
     expect(ordersFrom({}).prepaidOnly).toBeUndefined()
     const bridge = ordersFrom(env).prepaid!
     const funding = (id = b.order, method = 'GET', client = 'runner') =>
@@ -206,7 +207,7 @@ it('admits one Owner payment and reconciles a lost Metronome edit without double
     }
     const customer = '55555555-5555-4555-8555-555555555555'
     const contract = '66666666-6666-4666-8666-666666666666'
-    const rate_card_id = '00000000-0000-4000-8000-000000000003'
+    const rate_card_id = installation.sandboxRateCard
     let created = false,
       entitled = false
     const starting_at = '2026-01-01T00:00:00Z'
@@ -224,7 +225,7 @@ it('admits one Owner payment and reconciles a lost Metronome edit without double
             return Response.json({ id: b.stripeAccount })
           case '/v1/contract-pricing/rate-cards/get':
             return Response.json({
-              data: { id: '00000000-0000-4000-8000-000000000003' },
+              data: { id: installation.sandboxRateCard },
             })
           case '/v1/prices/price_test':
             return Response.json({
@@ -309,7 +310,7 @@ it('admits one Owner payment and reconciles a lost Metronome edit without double
                     price: 1,
                     rate_type: 'FLAT',
                     credit_type: {
-                      id: '00000000-0000-4000-8000-000000000001',
+                      id: installation.sandboxCreditType,
                       name: 'AUD',
                     },
                   },

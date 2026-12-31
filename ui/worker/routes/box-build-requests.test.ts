@@ -10,6 +10,7 @@ import {
 import { AccessError } from '../access'
 import { d1Data } from '../db'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory } from '../keycloak'
 import { migratedD1 } from '../pg/d1-migrated'
 import { handleRunner } from '../runner'
@@ -40,12 +41,14 @@ function draft({ staff = 'owner', support = false, recipient = 'owner' } = {}) {
       name: 'Staff',
       orgs: [],
     },
-    staffAccount: 'cz9x90',
+    staffAccount: installation.staffAccount,
     data: d1Data(store.d1),
     dir: {
       inGroup: vi.fn(() => Promise.resolve(support)),
       roleOf: vi.fn((account: string) =>
-        Promise.resolve(account === 'cz9x90' ? staff : recipient)
+        Promise.resolve(
+          account === installation.staffAccount ? staff : recipient
+        )
       ),
       account: vi.fn(() => Promise.resolve({ id: input.account })),
     },

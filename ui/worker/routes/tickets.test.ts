@@ -19,6 +19,7 @@ import { supportNotices } from '../account/support-notices'
 import { platformContactIdentifier } from '../chatwoot-api'
 import { d1Data } from '../db'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 import { localSupport } from './local-support.fixture'
 
@@ -289,7 +290,7 @@ describe('support tickets, customer side', () => {
     expect(calls).toHaveLength(1)
     expect(JSON.stringify(calls)).not.toContain('Private details')
     await post(
-      'Helper asks to check channel connections on cz9x94 for 15 minutes to find missed replies. No messages or SSH access. Chat #111'
+      `Helper asks to check channel connections on ${installation.diagnosticsBox} for 15 minutes to find missed replies. No messages or SSH access. Chat #111`
     )
     await lane.publish()
     expect(await lane.drain()).toBe(0)

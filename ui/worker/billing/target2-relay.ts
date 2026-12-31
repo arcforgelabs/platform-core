@@ -1,5 +1,6 @@
 import { verifyService } from '../access'
 import type { Env } from '../index'
+import { installation } from '../installation'
 import { target2Built } from '../runner'
 
 type Side = 'box' | 'gateway'
@@ -35,7 +36,7 @@ function lease(env: Env): Lease | undefined {
     env.PAYG_TEST_SETTINGS
   )
   if (
-    account !== 'cz9x93' ||
+    account !== installation.trialAccount ||
     !id.test(order) ||
     !id.test(uid) ||
     new Set([uid, order, hold]).size !== 3 ||

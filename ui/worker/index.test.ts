@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AccessError } from './access'
 import worker, { handleApi, type Env } from './index'
+import { installation } from './installation'
 import type { AccountsDirectory } from './keycloak'
 
 const kv = (value: string | null) =>
@@ -155,7 +156,11 @@ describe('handleApi', () => {
     const directory = {
       accountsOf: async () => [
         { id: 'c7k2mq', name: 'Acme', role: 'owner' },
-        { id: 'cz9x90', name: 'Arc Forge (cz9x90)', role: 'member' },
+        {
+          id: installation.staffAccount,
+          name: `Arc Forge (${installation.staffAccount})`,
+          role: 'member',
+        },
       ],
       roleOf: async () => 'member',
       inGroup: async (_a: string, _u: string, path: string) =>
@@ -176,14 +181,20 @@ describe('handleApi', () => {
         staffRole: string | null
         accounts: { id: string }[]
       }
-    const staff = await me('cz9x90')
+    const staff = await me(installation.staffAccount)
     expect(staff.staff).toBe(true)
     expect(staff.staffRole).toBe('support')
-    expect(staff.accounts.map((a) => a.id)).toEqual(['cz9x90', 'c7k2mq'])
+    expect(staff.accounts.map((a) => a.id)).toEqual([
+      installation.staffAccount,
+      'c7k2mq',
+    ])
     const unset = await me()
     expect(unset.staff).toBe(false)
     expect(unset.staffRole).toBe(null)
-    expect(unset.accounts.map((a) => a.id)).toEqual(['c7k2mq', 'cz9x90'])
+    expect(unset.accounts.map((a) => a.id)).toEqual([
+      'c7k2mq',
+      installation.staffAccount,
+    ])
     expect((await me('c9zzzz')).staff).toBe(false)
   })
 
@@ -343,7 +354,7 @@ describe('fetch', () => {
       CHATWOOT_URL: 'https://support.arcforge.au',
       CHATWOOT_WEBSITE_TOKEN: 'Hm6bkWekS5UQqSgMVVcUdjxW',
       CHATWOOT_IDENTITY_KEY: 'k',
-      STAFF_ACCOUNT_ID: 'cz9x90',
+      STAFF_ACCOUNT_ID: installation.staffAccount,
     }
     const me = async (orgs: string[]) =>
       (await (
@@ -368,7 +379,7 @@ describe('fetch', () => {
       websiteToken: 'Hm6bkWekS5UQqSgMVVcUdjxW',
       identifier: UID,
     })
-    const staff = await me(['cz9x90'])
+    const staff = await me([installation.staffAccount])
     expect(staff.supportDesk).toBe('https://support.arcforge.au')
     expect(staff.supportChat).toBe(null)
   })
