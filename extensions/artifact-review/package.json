@@ -29,7 +29,7 @@
     "openclaw": "2026.12.6-beta.3"
   },
   "dependencies": {
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "html-to-image": "1.11.13",
     "typebox": "1.4.6"
   },
