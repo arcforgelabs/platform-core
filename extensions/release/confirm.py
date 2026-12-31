@@ -9,7 +9,7 @@ import urllib.request
 from pack import PLUGINS, REPO, require, version
 
 
-def confirm(plugin, candidate, sha, commit, timeout=1800):
+def confirm(plugin, candidate, sha, commit, run_id, timeout=1800):
     version(candidate)
     name = "@arcforgelabs/" + PLUGINS[plugin][0]
     url = "https://clawhub.ai/api/v1/packages/" + urllib.parse.quote(name, safe="")
@@ -26,6 +26,10 @@ def confirm(plugin, candidate, sha, commit, timeout=1800):
         except (urllib.error.URLError, TimeoutError):
             pass
         else:
+            actor = release.get("publication") or {}
+            require(actor.get("kind") == "github-actions" and actor.get("repository") == REPO
+                    and actor.get("workflow") == "clawhub.yml" and actor.get("runId") == run_id,
+                    "Unexpected publishing workflow or run")
             proof = release["verification"]
             require(release["version"] == candidate and release["artifact"]["sha256"] == sha,
                     "Public archive differs from the approved release")

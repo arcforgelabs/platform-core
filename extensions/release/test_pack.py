@@ -25,13 +25,17 @@ class Updates(unittest.TestCase):
         url = "https://clawhub.ai/api/v1/packages/%40arcforgelabs%2Fmodel-notes/versions/1.2.3"
         proof = dict(sourceRepo=pack.REPO, sourceCommit="commit", sourcePath="extensions/model-instructions")
         release = dict(version="1.2.3", artifact=dict(sha256="hash"), verification=proof)
-        for sha, commit in (("hash", "commit"), ("other", "commit"), ("hash", "other")):
+        actor = dict(kind="github-actions", repository=pack.REPO, workflow="clawhub.yml", runId="123")
+        for sha, commit, run in (("hash", "commit", "123"), ("other", "commit", "123"),
+                                 ("hash", "other", "123"), ("hash", "commit", "other"),
+                                 ("hash", "commit", None)):
+            release["publication"] = actor if run else None
             response = io.StringIO(json.dumps(dict(version=release)))
             response.geturl = lambda: url
             pending = urllib.error.HTTPError(url, 404, "pending", {}, None)
             with patch("urllib.request.urlopen", side_effect=[pending, response]), patch("time.sleep"):
-                args = ("model-instructions", "1.2.3", sha, commit)
-                if "other" in args:
+                args = ("model-instructions", "1.2.3", sha, commit, run)
+                if "other" in args or not run:
                     with self.assertRaises(ValueError):
                         confirm.confirm(*args)
                 else:
@@ -50,16 +54,19 @@ class Updates(unittest.TestCase):
         listing = dict(name=name, runtimeId=runtime, family="code-plugin",
                        latestVersion="0.3.9", tags={"latest": "0.3.9"})
 
-        def check(candidate="0.3.10", owner="arcforgelabs", **changes):
+        def check(candidate="0.3.10", owner="arcforgelabs", state="absent", **changes):
             data = {"owner": {"handle": owner}, "package": {**listing, **changes}}
             response = io.StringIO(json.dumps(data))
             response.geturl = lambda: "https://clawhub.ai/api/v1/packages/%40arcforgelabs%2Fopenclaw-robo-local-browser"
-            with patch("urllib.request.urlopen", return_value=response):
+            status = io.StringIO(json.dumps(dict(name=name, version=candidate, state=state)))
+            status.geturl = lambda: response.geturl() + "/versions/" + candidate + "/publication"
+            with patch("urllib.request.urlopen", side_effect=[response, status]):
                 pack.check_update(name, runtime, candidate)
 
         check()
         for wrong in (dict(candidate="0.3.9"), dict(candidate="0.3.8"), dict(owner="other"),
-                      dict(runtimeId="other"), dict(name="other"), dict(isDeprecated=True)):
+                      dict(runtimeId="other"), dict(name="other"), dict(isDeprecated=True),
+                      dict(state="pending"), dict(state="failed"), dict(state="published")):
             with self.subTest(wrong), self.assertRaises(ValueError):
                 check(**wrong)
 

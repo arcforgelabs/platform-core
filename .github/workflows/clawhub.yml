@@ -120,4 +120,4 @@ jobs:
           PLUGIN: ${{ inputs.plugin }}
           VERSION: ${{ needs.pack.outputs.version }}
           EXPECTED: ${{ needs.pack.outputs.sha }}
-        run: python3 extensions/release/confirm.py "$PLUGIN" "$VERSION" "$EXPECTED" "$GITHUB_SHA"
+        run: python3 extensions/release/confirm.py "$PLUGIN" "$VERSION" "$EXPECTED" "$GITHUB_SHA" "$GITHUB_RUN_ID"
