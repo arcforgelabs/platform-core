@@ -588,7 +588,6 @@ def run_command(command: list[str]) -> dict[str, Any]:
     return {
         "ok": result.returncode == 0,
         "returncode": result.returncode,
-        "command": command,
         "stdout_json": parsed,
         "stdout": None if parsed is not None else result.stdout.strip(),
         "stderr": result.stderr.strip(),

@@ -816,7 +816,6 @@ def build_app_config_report(args: argparse.Namespace) -> dict[str, Any]:
             "path": "/xero/oauth/callback",
             "redirect_uri": public_callback,
             "loopback": redirect_uri_is_loopback(public_callback),
-            "pending_dir": str(oauth_pending_dir()),
         },
         "oauth_flow": {
             "grant": "authorization_code",
@@ -850,7 +849,7 @@ def build_app_config_report(args: argparse.Namespace) -> dict[str, Any]:
 
 def command_auth_configure_app(args: argparse.Namespace) -> int:
     redirect_uri = getattr(args, "redirect_uri", None)
-    path = write_public_oauth_app_config(
+    write_public_oauth_app_config(
         args.client_id,
         path=Path(args.path) if args.path else None,
         port=args.port,
@@ -860,7 +859,6 @@ def command_auth_configure_app(args: argparse.Namespace) -> int:
         {
             "ok": True,
             "mode": "xero-oauth-app-config-write",
-            "path": str(path),
             "client_id": redact_value(args.client_id),
             "client_secret_required": False,
             "redirect_uris": configured_redirect_uris(args.port, redirect_uri),
@@ -6298,7 +6296,6 @@ def command_payroll_list_timesheets(args: argparse.Namespace) -> int:
             "ok": True,
             "mode": "payroll-list-timesheets",
             "tenant_id": tenant_id,
-            "where": where,
             "order": order,
             **result,
         }

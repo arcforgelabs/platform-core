@@ -1030,7 +1030,7 @@ def test_auth_configure_app_writes_private_public_oauth_config() -> None:
         assert payload["ok"] is True
         assert payload["mode"] == "xero-oauth-app-config-write"
         assert payload["client_id"] == "publ...3456"
-        assert payload["path"] == str(config_path)
+        assert "path" not in payload
         assert config_path.exists()
         assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
         stored = json.loads(config_path.read_text(encoding="utf-8"))

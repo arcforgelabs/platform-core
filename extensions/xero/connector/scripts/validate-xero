@@ -688,7 +688,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", help="Override smoke artifact directory for live smoke")
     args = parser.parse_args(argv)
     report = build_report(args)
-    print(json.dumps(report, indent=2, sort_keys=False))
+    # Subprocess transcripts can include local paths and account information.
+    # Only publish gate results. Keep detailed diagnostics in process.
+    print(json.dumps({
+        "ok": report["ok"] is True,
+        "summary": {
+            key: report["summary"][key] is True
+            for key in ("local_gate_ok", "architecture_coverage_ok", "auth_ready",
+                        "live_smoke_ready", "live_validation_pending")
+        },
+        "failed": report["summary"]["failed"],
+    }, indent=2))
     return 0 if report["ok"] else 1
 
 

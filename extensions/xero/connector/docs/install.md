@@ -330,14 +330,10 @@ rate-limit status.
 syntax, doctor, OAuth app-config, rate/lock status, finance-rule template
 validation, MCP wrapper checks, MCP protocol smoke, plugin validation,
 architecture coverage, and official-doc freshness. It
-does not start OAuth, automate browser login, or call Xero APIs. Its top-level
-`readiness` object separates local package readiness from auth/tenant readiness,
-and its `architecture_coverage` object proves the core, MCP, governor,
-finance-rules, API map, plugin, and official-doc surfaces are
-present.
-Before OAuth is configured, the nested `doctor` payload can report
-`auth_ok: false`; that is expected for the no-network gate as long as required
-local commands and package checks pass.
+does not start OAuth, automate browser login, or call Xero APIs. Check `ok`, `summary` and
+`failed` for gate results. The command keeps local paths, account details
+and subprocess output out of its report. Before login, `auth_ready` can
+be false even when the local checks pass.
 
 Use `extensions/xero/connector/scripts/validate-xero --release` for a distributable plugin
 gate. It keeps the normal no-network checks and additionally requires that
