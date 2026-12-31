@@ -148,7 +148,7 @@ def main():
     name, runtime, number = verify(archive, args.plugin, commit)
     if args.update:
         check_update(name, runtime, number)
-    subprocess.run([CLI, "package", "publish", archive, "--dry-run", "--owner", "arcforgelabs",
+    subprocess.run([CLI, "package", "publish", archive, "--dry-run",
                     "--source-repo", REPO, "--source-commit", commit, "--source-ref", "refs/heads/main",
                     "--source-path", f"extensions/{args.plugin}", "--json"], check=True)
     sha = digest(archive.read_bytes())
