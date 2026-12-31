@@ -1,0 +1,64 @@
+{
+  "name": "@arcforgelabs/openclaw-xero",
+  "version": "2026.12.9",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/native-plugin.test.js",
+    "plugin:validate": "openclaw plugins validate --root . --entry ./index.js"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.9.3"
+  },
+  "dependencies": {
+    "typebox": "^1.3.17"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.9.3",
+      "minGatewayVersion": "2026.9.3"
+    },
+    "build": {
+      "openclawVersion": "2026.9.8",
+      "pluginSdkVersion": "2026.9.8"
+    }
+  },
+  "description": "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
+  "license": "MIT",
+  "author": {
+    "name": "Arc Forge Labs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arcforgelabs/platform-core.git",
+    "directory": "extensions/xero"
+  },
+  "bin": {
+    "xero": "./connector/cli/xero"
+  },
+  "files": [
+    "core.js",
+    "setup.js",
+    "dist/control-ui",
+    "index.js",
+    "shared-service.js",
+    "skills",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE",
+    "assets/icon.png",
+    "PROVENANCE.json",
+    "scripts/run-xero-mcp",
+    "connector/MODULE.json",
+    "connector/MODULE.md",
+    "connector/cli",
+    "connector/config/oauth-app.example.json",
+    "connector/docs/install.md",
+    "connector/docs/oauth-mfa.md",
+    "connector/finance-rules",
+    "connector/mcp",
+    "connector/scripts"
+  ]
+}

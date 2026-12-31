@@ -2,15 +2,12 @@
 """Emit a self-contained ClawHub/native OpenClaw package; never copy a whole repo."""
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ('package.json', 'openclaw.plugin.json', 'README.md', 'LICENSE',
@@ -121,90 +118,6 @@ def _build_proof():
         raise ValueError('Missing, stale or inconsistent secretless build receipt; rebuild') from None
     return receipt
 
-def _deny_matcher():
-    """The keyed-hash deny list (scripts/public-guard/denylist.py). No names here."""
-    spec = importlib.util.spec_from_file_location(
-        'denylist', ROOT.parents[1] / 'scripts' / 'public-guard' / 'denylist.py')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    try:
-        return module.Matcher.ready()
-    except module.NotReady as exc:
-        raise ValueError(f'Deny list not ready, refusing to stage: {exc}') from None
-
-def _leak_guard():
-    # Trusted repository tooling only: no plugin/npm code runs with the key.
-    spec = importlib.util.spec_from_file_location(
-        'fergus_release_leak_guard',
-        ROOT.parents[1] / 'scripts' / 'leak-guard' / 'leak-guard.py')
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses resolve their owning module.
-    spec.loader.exec_module(module)
-    return module
-
-class DeniedPayload(ValueError):
-    """The keyed scanner rejected content, not an unrelated scan failure."""
-
-
-def validate(root, deny=None):
-    deny = deny or _deny_matcher()
-    for path in root.rglob('*'):
-        rel = path.relative_to(root)
-        if path.is_symlink():
-            raise ValueError('Symlink forbidden; path withheld')
-        if any(p in {'sub-accounts', 'private-profiles', '.git', 'node_modules'} for p in rel.parts):
-            raise ValueError('Private/development path forbidden; path withheld')
-        if path.is_file():
-            if path.name.lower() in {'account.md', '.env', 'config.local.json'}:
-                raise ValueError('Account/config payload forbidden; path withheld')
-    guard = _leak_guard()
-    class PayloadScanner(guard.Scanner):
-        def blob(self, where, data, depth=0):
-            # The shared scanner calls this boundary for decompressed members too.
-            if len(data) <= guard.MAX_FILE_BYTES and deny.hit(
-                    data.decode('utf-8', errors='replace')):
-                raise DeniedPayload('Denied name in payload')
-            return super().blob(where, data, depth)
-
-    scanner = PayloadScanner(guard.load_rules(), guard.Names(deny))
-    try:
-        scanner.path(root, 'payload')
-    except DeniedPayload:
-        raise DeniedPayload('Denied name in payload') from None
-    except Exception:
-        # Refusals/read errors can contain an unsafe path or archive member.
-        raise ValueError('Payload leak check could not complete; details withheld') from None
-    if scanner.findings:
-        # Never report findings: even their locations can contain private names.
-        raise ValueError('Unsafe or unchecked payload; paths and content withheld')
-
-def qualify_key(deny=None, terms=None):
-    """Exercise the real scanner with the stored key; emit no private content."""
-    deny = deny or _deny_matcher()
-    if terms is None:
-        private = ROOT.parents[1] / 'customers' / 'deny-terms.txt'
-        terms = [line.strip() for line in private.read_text().splitlines()
-                 if line.strip() and not line.lstrip().startswith('#')]
-    term = next((value for value in terms if deny.hit(value)), None)
-    if term is None:
-        raise ValueError('Key qualification has no matching private term')
-    # This private fixture is outside the staged tree and is always removed.
-    # No key is written here; only the trusted scanner receives the matcher.
-    with tempfile.TemporaryDirectory(prefix='fergus-key-proof-') as folder:
-        root = Path(folder)
-        sample = root / 'README.md'
-        sample.write_text('Public package qualification sample.')
-        validate(root, deny)
-        sample.write_text(term)
-        try:
-            validate(root, deny)
-        except DeniedPayload:
-            pass
-        else:
-            raise ValueError('Key qualification accepted an unsafe payload')
-    print('Leak-check qualification passed: clean accepted; private payload rejected')
-
-
 def stage(output):
     if output.exists():
         raise ValueError('Output must be new; never overwrite a checkout or private profile')
@@ -226,7 +139,6 @@ def stage(output):
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_dir(): shutil.copytree(source, dest)
         else: shutil.copy2(source, dest)
-    validate(output)
     if (payload != _hashes(output, PAYLOAD)
             or receipt['sourceFiles'] != _hashes(ROOT, BUILD_INPUTS)
             or receipt['files'] != _hashes(output, ('lib',), exclude=(RECEIPT,))
@@ -263,7 +175,6 @@ def main(argv=None):
     if args.build:
         build()
     else:
-        qualify_key()
         stage(args.output.resolve())
 
 

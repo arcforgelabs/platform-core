@@ -1,0 +1,31 @@
+"""Use synthetic listings to test update selection without requesting an upload."""
+import io
+import json
+import unittest
+from unittest.mock import patch
+import pack
+
+
+class Updates(unittest.TestCase):
+    def test_preserve_listing_and_require_new_version(self):
+        name = "@arcforgelabs/openclaw-robo-local-browser"
+        runtime = "arcforgelabs-robo-local-browser"
+        listing = dict(name=name, runtimeId=runtime, family="code-plugin",
+                       latestVersion="0.3.9", tags={"latest": "0.3.9"})
+
+        def check(candidate="0.3.10", owner="arcforgelabs", **changes):
+            data = {"owner": {"handle": owner}, "package": {**listing, **changes}}
+            response = io.StringIO(json.dumps(data))
+            response.geturl = lambda: "https://clawhub.ai/api/v1/packages/%40arcforgelabs%2Fopenclaw-robo-local-browser"
+            with patch("urllib.request.urlopen", return_value=response):
+                pack.check_update(name, runtime, candidate)
+
+        check()
+        for wrong in (dict(candidate="0.3.9"), dict(candidate="0.3.8"), dict(owner="other"),
+                      dict(runtimeId="other"), dict(name="other"), dict(isDeprecated=True)):
+            with self.subTest(wrong), self.assertRaises(ValueError):
+                check(**wrong)
+
+
+if __name__ == "__main__":
+    unittest.main()

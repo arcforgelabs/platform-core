@@ -1,8 +1,8 @@
 {
   "id": "arcforgelabs-robo-local-browser",
   "name": "Linux Desktop Browser",
-  "version": "0.3.6",
-  "description": "Inspect, click, and type in the WebKit tab bound to a desktop chat turn.",
+  "version": "0.3.7",
+  "description": "Let your agent read, click and type in the browser tab you see on your Linux desktop.",
   "activation": { "onStartup": true },
   "contracts": {
     "tools": ["local_browser"],

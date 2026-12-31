@@ -44,7 +44,7 @@ describe("fergus plugin", () => {
     );
     expect(metadata.repository).toEqual({
       type: "git",
-      url: "https://github.com/arcforgelabs/platform.git",
+      url: "https://github.com/arcforgelabs/platform-core.git",
       directory: "extensions/fergus",
     });
   });
@@ -152,6 +152,7 @@ describe("fergus plugin", () => {
       "skills",
       "assets/icon.png",
       "LICENSE",
+      "PROVENANCE.json",
     ]);
   });
 });

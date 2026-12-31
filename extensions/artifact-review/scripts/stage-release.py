@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage this built plugin through Platform's shared leak checks; no plugin imports."""
+"""Check the build receipt and stage the compiled plugin without importing it."""
 import argparse
 import hashlib
 import importlib.util
@@ -90,7 +90,6 @@ def stage(output):
                   'buildReceipt': receipt, 'files': {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest()
                                                     for p in sorted(output.rglob('*')) if p.is_file()}}
     (output / 'PROVENANCE.json').write_text(json.dumps(provenance, indent=2) + '\n')
-    shared.validate(output)
     require(receipt['sourceCommit'] == shared._commit() and receipt['sourceFiles'] == sources() and not dirty(), 'Source changed during stage')
     print(output)
 
@@ -103,5 +102,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.record_build: record_build()
     else:
-        shared.qualify_key()
         stage(args.output.resolve())

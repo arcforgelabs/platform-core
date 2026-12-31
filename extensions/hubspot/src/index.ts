@@ -35,5 +35,5 @@ function registerWebhook(api: Api) {
     }),
   }) });
 }
-const plugin = definePluginEntry({ id: SOURCE, name: "HubSpot by Arc Forge", description: "Community plugin for HubSpot CRM. Arc Forge Labs maintains it. This plugin is not affiliated with or endorsed by HubSpot, Inc.", configSchema: buildJsonPluginConfigSchema(configSchema as any), register(api) { registerTools(api); registerWebhook(api); } });
+const plugin = definePluginEntry({ id: SOURCE, name: "HubSpot by Arc Forge", description: "Find contacts and manage tasks and deals in HubSpot. HubSpot does not make or endorse this plugin.", configSchema: buildJsonPluginConfigSchema(configSchema as any), register(api) { registerTools(api); registerWebhook(api); } });
 export default plugin;

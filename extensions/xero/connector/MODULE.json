@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "name": "xero",
+  "path": "extensions/xero/connector",
+  "category": "connector",
+  "status": "prototype-core",
+  "summary": "Official-first Xero MCP/CLI plugin with local user OAuth, rate governance, finance-rule helpers and browser-only reconciliation guidance.",
+  "architecture_level": "connector",
+  "state_owner": "Xero plugin assembly and local credential/runtime environment; committed repo state is docs, manifests, generic MCP/tool code, and reusable rule schemas only.",
+  "judgement_owner": "Human finance operator owns accounting judgement; deterministic connector code owns API surface, OAuth boundaries, rate governance, dedup checks, and output shape.",
+  "deterministic_validators": [
+    "extensions/xero/connector/scripts/validate-xero",
+    "python3 extensions/xero/connector/tests/test_xero_core.py",
+    "python3 extensions/xero/connector/tests/test_xero_bill_inbox.py",
+    "scripts/forge-tools module validate extensions/xero/connector",
+    "extensions/xero/connector/cli/xero doctor",
+    "extensions/xero/connector/cli/xero auth app-config",
+    "extensions/xero/connector/cli/xero rate unblock-day-limit --holder validator --reason local-validator --day-key 2026-06-06 --unblock-store /tmp/xero-rate-unblock-validator.json",
+    "extensions/xero/connector/cli/xero-smoke",
+    "extensions/xero/connector/cli/xero rate status --include-cli",
+    "extensions/xero/connector/mcp/xero-mcp-local self-test",
+    "extensions/xero/connector/mcp/xero-workflows-mcp self-test",
+    "extensions/xero/connector/mcp/xero-mcp-local status",
+    "extensions/xero/connector/mcp/xero-mcp-local surface --strict",
+    "extensions/xero/connector/mcp/xero-mcp-local protocol-smoke --strict",
+    "extensions/xero/connector/mcp/xero-mcp-local print-config --harness claude-desktop",
+    "extensions/xero/scripts/install-xero-plugin --target generic --dry-run",
+    "python3 /dev/null/no-validator extensions/xero",
+    "scripts/forge-tools run xero rules validate --rules extensions/xero/connector/finance-rules/templates/default-rules.json",
+    "future live Xero auth smoke validation",
+    "future live Xero MCP read-only smoke validation",
+    "future live Xero governor header smoke validation"
+  ],
+  "provider_boundary": "Providers may summarize retrieved accounting data but must not receive secrets, MFA material, cookies, or organization-specific credential names.",
+  "domain_boundary": "Xero Accounting API, local OAuth, accounting objects, reports, reusable finance-rule helpers and manual reconciliation guidance.",
+  "artifacts": [
+    "Xero API responses",
+    "MCP tool surface",
+    "CLI auth and diagnostic output",
+    "finance-rule dry-run and apply reports"
+  ],
+  "stop_conditions": [
+    "credentials and tenant-private exports stay out of commits",
+    "generic code remains separated from private organization-specific configuration",
+    "read/write capability boundaries are documented before use",
+    "browser automation does not package login, MFA retrieval, credential entry, or security-control bypass behavior"
+  ],
+  "entrypoints": {
+    "cli": "extensions/xero/connector/cli/xero",
+    "mcp": "extensions/xero/connector/mcp/xero-mcp-local run",
+    "validate": "extensions/xero/connector/scripts/validate-xero"
+  },
+  "dependencies": ["node", "npm", "python3", "cryptography"],
+  "components": ["extensions/xero", "components/mcp/xero", "extensions/xero/connector/finance-rules", "extensions/xero/connector/docs"],
+  "inputs": ["Xero OAuth authorization", "local token state", "tenant id", "accounting object requests", "finance-rule files"],
+  "outputs": ["Xero API responses", "MCP tool surface", "CLI diagnostics", "finance-rule dry-run and apply reports"],
+  "harness_targets": ["Codex", "Claude Desktop", "OpenClaw", "Claude Code"],
+  "data_boundary": "Do not commit tokens, client secrets, MFA codes, cookies, browser profiles, tenant-private exports, private organization-specific account mappings, or local credential item names as defaults."
+}

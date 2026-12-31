@@ -1,0 +1,37 @@
+{
+  "name": "xero",
+  "version": "2026.12.9",
+  "description": "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
+  "author": {
+    "name": "Arc Forge"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "xero",
+    "accounting",
+    "finance",
+    "mcp",
+    "oauth"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Xero",
+    "shortDescription": "Check bills, invoices and cash flow in Xero.",
+    "longDescription": "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
+    "developerName": "Arc Forge",
+    "category": "Productivity",
+    "capabilities": [
+      "MCP",
+      "CLI",
+      "OAuth",
+      "Finance"
+    ],
+    "defaultPrompt": [
+      "Check my Xero connector auth and tenant status.",
+      "Prepare a dry-run Xero invoice/payment audit.",
+      "Explain how to reconcile statement lines in the Xero browser interface."
+    ],
+    "brandColor": "#13B5EA"
+  }
+}

@@ -1,8 +1,8 @@
 {
   "id": "arcforgelabs-hubspot",
   "name": "HubSpot by Arc Forge",
-  "description": "Community plugin for HubSpot CRM. Arc Forge Labs maintains it. This plugin is not affiliated with or endorsed by HubSpot, Inc.",
-  "version": "0.1.10",
+  "description": "Find contacts and manage tasks and deals in HubSpot. HubSpot does not make or endorse this plugin.",
+  "version": "0.1.11",
   "configSchema": {
     "type": "object",
     "required": [

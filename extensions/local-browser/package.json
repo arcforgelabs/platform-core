@@ -1,13 +1,13 @@
 {
   "name": "@arcforgelabs/openclaw-robo-local-browser",
-  "description": "Inspect, click, and type in the visible WebKit tab in OpenClaw Desktop for Linux.",
-  "version": "0.3.6",
+  "description": "Let your agent read, click and type in the browser tab you see on your Linux desktop.",
+  "version": "0.3.7",
   "type": "module",
   "license": "MIT",
   "author": { "name": "Arc Forge Labs" },
   "repository": {
     "type": "git",
-    "url": "https://github.com/arcforgelabs/platform.git",
+    "url": "https://github.com/arcforgelabs/platform-core.git",
     "directory": "extensions/local-browser"
   },
   "scripts": {

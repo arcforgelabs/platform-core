@@ -1,6 +1,6 @@
 {
   "name": "@arcforgelabs/openclaw-fergus",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "scripts": {
     "build": "python3 -I scripts/stage-release.py --build",
@@ -12,7 +12,8 @@
     "README.md",
     "skills",
     "assets/icon.png",
-    "LICENSE"
+    "LICENSE",
+    "PROVENANCE.json"
   ],
   "peerDependencies": {
     "openclaw": ">=2026.9.3"
@@ -41,14 +42,14 @@
       "pluginSdkVersion": "2026.12.24"
     }
   },
-  "description": "Community Fergus trades job-management integration for OpenClaw, with bundled CLI and skill. Not affiliated with Fergus.",
+  "description": "Track jobs, quotes and bookings in Fergus. Arc Forge made this plugin. It is not affiliated with Fergus.",
   "license": "MIT",
   "author": {
     "name": "Arc Forge Labs"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/arcforgelabs/platform.git",
+    "url": "https://github.com/arcforgelabs/platform-core.git",
     "directory": "extensions/fergus"
   },
   "bin": {
