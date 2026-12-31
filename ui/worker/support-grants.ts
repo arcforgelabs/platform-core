@@ -230,6 +230,75 @@ export function checkAttendedGrant(
   return grant
 }
 
+// Private adapters supply independently authenticated records. This module
+// never accepts a connection, issues a credential or authenticates a report.
+export type AttendedTarget = AttendedJob & {
+  instance: string
+  boot: string
+}
+
+export type AttendedObservation = AttendedTarget & {
+  observedAt: number
+  grantActive: boolean
+  connected: boolean
+}
+
+// Use the durable job's original start time on each call, including after
+// a reconnect. An installation or a sign-in is not an open receipt.
+export function attendedStatus(
+  grant: Grant,
+  job: AttendedTarget & { closeRequestedAt: number | null },
+  observed: AttendedObservation | null,
+  now = Date.now()
+): 'open' | 'close-required' | 'closed' | 'unverified' {
+  const started = time(grant.at)
+  if (started === null || !Number.isSafeInteger(now) || now < started)
+    return 'unverified'
+  // Recheck the original grant at its start. Expiry must still permit a
+  // shutdown report, but never serves as evidence that a session stopped.
+  checkAttendedGrant(grant, job, started)
+  if (
+    !observed ||
+    !text(job.instance, UUID) ||
+    !text(job.boot, UUID) ||
+    job.instance === '00000000-0000-0000-0000-000000000000' ||
+    job.boot === '00000000-0000-0000-0000-000000000000' ||
+    observed.instance !== job.instance ||
+    observed.boot !== job.boot ||
+    observed.account !== job.account ||
+    observed.box !== job.box ||
+    observed.staff !== job.staff ||
+    observed.job !== job.job ||
+    observed.level !== job.level ||
+    !Number.isSafeInteger(observed.observedAt) ||
+    observed.observedAt < started ||
+    observed.observedAt > now ||
+    now - observed.observedAt > 30_000 ||
+    typeof observed.grantActive !== 'boolean' ||
+    typeof observed.connected !== 'boolean'
+  )
+    return 'unverified'
+  const closing = job.closeRequestedAt
+  if (
+    closing !== null &&
+    (!Number.isSafeInteger(closing) || closing < started || closing > now)
+  )
+    return 'unverified'
+  if (!observed.grantActive && !observed.connected) {
+    const cutoff = closing ?? Math.min(time(grant.until)!, started + 2 * HOUR)
+    return observed.observedAt >= cutoff ? 'closed' : 'unverified'
+  }
+  if (
+    closing !== null ||
+    !observed.grantActive ||
+    !observed.connected ||
+    !isOpen(grant, now) ||
+    now - started >= 2 * HOUR
+  )
+    return 'close-required'
+  return 'open'
+}
+
 // What the grant must alarm. Breakglass, whole-account access and root
 // always page, even on purpose: they must never become normal work. A door
 // into a box emails the account's Owners, so a grant they did not make is
