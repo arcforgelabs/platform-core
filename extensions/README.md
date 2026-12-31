@@ -48,6 +48,15 @@ and CI. They do not update a separately installed gateway. When updating
 OpenClaw, remove the override in each project whose lockfile stays on a
 patched version without it. Run a clean install, tests and build to verify.
 
+### npm bundled with the development SDK
+
+For OpenClaw 2026.12.24, plugin installs select npm 12.2.3 in place of
+12.2.1 to pick up the bundled undici 6.29.1. This applies only to the
+SDK dependency. Keep using npm 11 to generate the lockfiles. When updating
+the SDK, remove the version-specific override and check the bundled undici
+version in each lockfile before merging. Include Deputy when refreshing
+its development dependencies separately.
+
 ### ClawHub release dependencies
 
 The release tool uses a minimatch override for ignore-walk 8. On a ClawHub
