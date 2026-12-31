@@ -10,7 +10,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parent
-PLUGINS = ("bitwarden", "connector", "fergus", "flow", "hubspot")
+PLUGINS = ("bitwarden", "connector", "fergus", "flow", "hubspot", "xero")
 
 
 def refresh(directory, version, npm):
