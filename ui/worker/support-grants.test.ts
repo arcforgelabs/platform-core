@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { installation } from './installation'
 import {
   alarmFor,
+  attendedStatus,
   breakglassDelayMs,
   checkAttendedGrant,
   checkGrant,
@@ -62,6 +63,120 @@ describe('attended support', () => {
     scope: { kind: 'box', account: approved.account, box: approved.box },
     level: approved.level,
     until: iso(NOW + 3600000),
+  })
+
+  const target = {
+    ...approved,
+    instance: '00000000-0000-4000-8000-000000000003',
+    boot: '00000000-0000-4000-8000-000000000004',
+    closeRequestedAt: null,
+  }
+  const live = {
+    ...target,
+    observedAt: NOW,
+    connected: true,
+    grantActive: true,
+  }
+  const off = { ...live, connected: false, grantActive: false }
+
+  it('requires both sides off after the close request', () => {
+    const closing = { ...target, closeRequestedAt: NOW + 1 }
+    expect(attendedStatus(grant, target, live, NOW)).toBe('open')
+    expect(attendedStatus(grant, target, off, NOW)).toBe('unverified')
+    expect(attendedStatus(grant, closing, off, NOW + 1)).toBe('unverified')
+    for (const change of [{}, { connected: false }, { grantActive: false }]) {
+      expect(
+        attendedStatus(
+          grant,
+          closing,
+          { ...live, ...change, observedAt: NOW + 1 },
+          NOW + 1
+        )
+      ).toBe('close-required')
+    }
+    expect(
+      attendedStatus(grant, closing, { ...off, observedAt: NOW + 1 }, NOW + 1)
+    ).toBe('closed')
+  })
+
+  it('requires a new report when manual closure follows expiry', () => {
+    const end = NOW + 3600000
+    const closing = { ...target, closeRequestedAt: end + 5000 }
+    const report = { ...off, observedAt: end }
+    expect(attendedStatus(grant, closing, report, end + 6000)).toBe(
+      'unverified'
+    )
+    expect(
+      attendedStatus(
+        grant,
+        closing,
+        { ...report, observedAt: end + 6000 },
+        end + 6000
+      )
+    ).toBe('closed')
+  })
+
+  it.each(['boot', 'instance'])(
+    'rejects placeholder %s identities',
+    (field) => {
+      const invalid = { [field]: '00000000-0000-0000-0000-000000000000' }
+      expect(
+        attendedStatus(
+          grant,
+          { ...target, ...invalid },
+          { ...live, ...invalid },
+          NOW
+        )
+      ).toBe('unverified')
+    }
+  )
+
+  it.each([1, 4])(
+    'checks the earlier of grant expiry and the session limit (%i hours)',
+    (hours) => {
+      const current = { ...grant, until: iso(NOW + hours * 3600000) }
+      const end = NOW + Math.min(hours, 2) * 3600000
+      expect(
+        attendedStatus(
+          current,
+          target,
+          { ...live, observedAt: end - 1 },
+          end - 1
+        )
+      ).toBe('open')
+      expect(
+        attendedStatus(current, target, { ...live, observedAt: end }, end)
+      ).toBe('close-required')
+      expect(attendedStatus(current, target, null, end)).toBe('unverified')
+      expect(
+        attendedStatus(current, target, { ...off, observedAt: end }, end)
+      ).toBe('closed')
+    }
+  )
+
+  it.each([
+    { instance: JOB },
+    { boot: JOB },
+    { job: OWNER },
+    { staff: OWNER },
+    { box: 'b00002' },
+    { account: 'c00002' },
+    { level: 'box.shell' as const },
+    { observedAt: NOW - 1 },
+    { observedAt: NOW + 1 },
+    { observedAt: NaN },
+  ])('ignores unrelated or invalid evidence %o', (change) => {
+    const closing = { ...target, closeRequestedAt: NOW }
+    expect(attendedStatus(grant, closing, { ...off, ...change }, NOW)).toBe(
+      'unverified'
+    )
+  })
+
+  it('does not reuse an old observation or accept an invalid approval', () => {
+    expect(attendedStatus(grant, target, live, NOW + 30001)).toBe('unverified')
+    expect(() =>
+      attendedStatus(grant, { ...target, staff: OWNER }, live, NOW)
+    ).toThrow(GrantError)
   })
 
   it.each(['box.shell', 'box.root'] as const)(
