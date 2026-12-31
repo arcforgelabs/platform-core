@@ -112,6 +112,6 @@ jobs:
         run: |
           test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
           extensions/release/node_modules/.bin/clawhub package publish "$RUNNER_TEMP"/pack/*.tgz \
-            --owner arcforgelabs --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
+            --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
             --source-ref "$GITHUB_REF" --source-path "extensions/$PLUGIN" --changelog "$NOTES" \
             --wait --wait-timeout 1800 --json

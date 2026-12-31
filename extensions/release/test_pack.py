@@ -1,12 +1,21 @@
 """Use synthetic listings to test update selection without requesting an upload."""
 import io
 import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 import pack
 
 
 class Updates(unittest.TestCase):
+    def test_trusted_release_keeps_registered_owner(self):
+        # ClawHub rejects any owner override with a trusted publisher token,
+        # even when it names the existing owner. Dry runs do not enforce it.
+        workflow = (pack.ROOT / ".github/workflows/clawhub.yml").read_text()
+        for source in (workflow, Path(pack.__file__).read_text()):
+            self.assertNotIn("--owner", source)
+            self.assertNotIn("--manual-override-reason", source)
+
     def test_active_release_choices(self):
         active = {"fergus", "hubspot", "local-browser", "maintenance", "model-instructions", "xero"}
         self.assertEqual(set(pack.PLUGINS), active)
