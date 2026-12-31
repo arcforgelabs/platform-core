@@ -1,0 +1,103 @@
+---
+# Tool shelves (docs/gateway-access.md, Tool shelves). This role run puts the
+# gateway tools in a folder of their own, and only then moves the one link
+# "current" to it. Each fixed tool path is a link through current. A job
+# resolves its own path once when it starts (tools_root in each script), so it
+# keeps the tools it started with when a later role run moves current. Old
+# shelves stay; nothing here deletes one.
+#
+# The folder's name (40 hex) is a hash of every tool's place, mode and
+# content. A role run whose tools are the same as before finds its shelf
+# already there and changes nothing, so the file watch (rule 100312) sees a
+# new shelf only when a tool changes.
+- name: Name the tool shelf
+  ansible.builtin.include_tasks: name-shelf.yml
+
+# Root-owned all the way down: platform-tofu refuses to run a tool from a
+# folder that another user can write.
+- name: Make the shelf folders, owned by root
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ platform_tools_dir }}/releases"
+    - "{{ platform_shelf }}"
+    - "{{ platform_shelf }}/sbin"
+    - "{{ platform_shelf }}/libexec"
+    - "{{ platform_shelf }}/libexec/platform-runner"
+    - "{{ platform_sbin_dir }}"
+    - "{{ platform_libexec_dir }}"
+
+- name: Put each gateway tool on this run's shelf
+  ansible.builtin.copy:
+    src: "{{ platform_repo_root ~ '/' ~ item.src }}"
+    dest: "{{ platform_shelf }}/{{ 'sbin' if item.dir == 'sbin' else 'libexec/platform-runner' }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop: "{{ platform_shelf_all }}"
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Record the exact installed tools for post-success source verification
+  ansible.builtin.copy:
+    content: "{{ {'source': (platform_repo_root | realpath | basename | regex_replace('^check-', '')), 'tools': platform_shelf_all, 'plain': platform_shelf_plain} | to_json }}\n"
+    dest: "{{ platform_shelf }}/installed-tools.json"
+    owner: root
+    group: root
+    mode: "0600"
+
+# One rename (Ansible makes the new link beside it and moves it over the old
+# one), so a job that starts now finds either the old shelf or the new one,
+# never half of each.
+- name: Point current at this shelf
+  ansible.builtin.file:
+    src: "{{ platform_shelf }}"
+    dest: "{{ platform_tools_dir }}/current"
+    state: link
+    force: true
+    owner: root
+    group: root
+
+- name: Link each fixed tool path through current
+  ansible.builtin.file:
+    src: "{{ platform_tools_dir }}/current/{{ 'sbin' if item.dir == 'sbin' else 'libexec/platform-runner' }}/{{ item.dest }}"
+    dest: "{{ platform_sbin_dir if item.dir == 'sbin' else platform_libexec_dir }}/{{ item.dest }}"
+    state: link
+    force: true
+    owner: root
+    group: root
+  loop: "{{ platform_shelf_all | rejectattr('dest', 'in', platform_shelf_plain) | list }}"
+  loop_control:
+    label: "{{ item.dest }}"
+
+# The box user sync (box-users-sync.yml) runs this role run's commit, so a
+# tools-only role run moves it too. platform-role-self unpacks main at
+# /var/lib/platform-role/<commit>, and a role-check at check-<commit>, so a
+# check compares the same commit and proposes no change. Anything else (a
+# test checkout) writes an empty file, and the sync then runs nothing (a
+# merge deploys nothing).
+- name: Pin the box user sync to this role run's commit
+  vars:
+    platform_role_commit: "{{ platform_repo_root | realpath | basename | regex_replace('^check-', '') }}"
+  ansible.builtin.copy:
+    content: "{{ platform_role_commit if platform_role_commit is match('^[0-9a-f]{40}$') else '' }}\n"
+    dest: "{{ platform_config_dir }}/box-users-sync.ref"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Keep the role run's own tools as plain files at their fixed paths
+  ansible.builtin.copy:
+    src: "{{ platform_repo_root ~ '/' ~ item.src }}"
+    dest: "{{ platform_sbin_dir if item.dir == 'sbin' else platform_libexec_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+    follow: false
+  loop: "{{ platform_shelf_all | selectattr('dest', 'in', platform_shelf_plain) | list }}"
+  loop_control:
+    label: "{{ item.dest }}"

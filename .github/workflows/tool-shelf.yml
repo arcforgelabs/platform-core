@@ -1,0 +1,41 @@
+name: Tool shelf
+on:
+  push:
+    paths:
+      - 'components/tool-shelf/**'
+      - '.github/workflows/tool-shelf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Tool shelf (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tool-shelf-1, tool-shelf-2, tool-shelf-3]
+    defaults:
+      run:
+        working-directory: components/tool-shelf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Ansible core
+        run: |
+          packages=(python3-venv python3-yaml python3-jinja2 python3-cryptography python3-packaging python3-resolvelib)
+          if ! dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" | grep -cx installed | grep -qx "${#packages[@]}"; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "${packages[@]}"
+          fi
+          /usr/bin/python3 scripts/install-ansible "$RUNNER_TEMP/venv"
+      - name: Exercise local installs and atomic updates in temporary directories
+        env:
+          SHELF_PART: ${{ matrix.part }}
+        run: |
+          sudo env "PATH=$RUNNER_TEMP/venv/bin:/usr/sbin:/usr/bin:/sbin:/bin" PLATFORM_TEST_NO_SKIP=1 "SHELF_PART=$SHELF_PART" \
+            /usr/bin/python3 -I ansible/roles/gateway-runner/tests/test-tool-shelf.py -v

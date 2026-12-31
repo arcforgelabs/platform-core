@@ -1,0 +1,22 @@
+---
+- name: List the tools that go on the shelf
+  ansible.builtin.set_fact:
+    platform_shelf_all: >-
+      {{ platform_shelf_tools
+         + (platform_shelf_mint_scripts | map('combine', {'dir': 'sbin', 'mode': '0755'}) | list) }}
+  vars:
+    platform_shelf_mint_scripts: >-
+      {{ platform_mint_scripts if platform_keycloak_rehearsal_enabled is sameas true else
+         (platform_mint_scripts | rejectattr('dest', 'equalto', 'platform-keycloak-rehearsal') | list) }}
+
+- name: Name this role run's tool shelf by its tools
+  ansible.builtin.set_fact:
+    platform_shelf: "{{ platform_tools_dir }}/releases/{{ platform_shelf_id[:40] }}"
+  vars:
+    platform_shelf_id: >-
+      {% set ns = namespace(list='') -%}
+      {% for t in platform_shelf_all -%}
+      {% set ns.list = ns.list ~ t.dir ~ '/' ~ t.dest ~ ' ' ~ t.mode ~ ' '
+         ~ (lookup('ansible.builtin.file', platform_repo_root ~ '/' ~ t.src, rstrip=False) | hash('sha256')) ~ ';' -%}
+      {% endfor -%}
+      {{ ns.list | hash('sha256') }}
