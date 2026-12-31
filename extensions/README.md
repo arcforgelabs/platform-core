@@ -36,3 +36,11 @@ Dependabot proposes weekly updates across the active plugin directories in
 the test matrix. For OpenClaw bumps, run the grouped command above before
 merging so build metadata stays current. Run each affected build and commit
 any regenerated dashboard paths in `openclaw.plugin.json` with the lockfiles.
+
+### WebSocket dependency
+
+The affected plugin projects use npm overrides to select ws 8.23.4 while
+OpenClaw pins earlier 8.x versions. These overrides apply to local installs
+and CI. They do not update a separately installed gateway. When updating
+OpenClaw, remove the override in each project whose lockfile stays on a
+patched version without it. Run a clean install, tests and build to verify.
