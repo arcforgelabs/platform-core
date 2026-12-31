@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "dompurify": "3.5.1",
-    "html-to-image": "1.11.13",
+    "html-to-image": "2.3.3",
     "typebox": "1.4.6"
   },
   "overrides": {
