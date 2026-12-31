@@ -472,7 +472,7 @@ function registerCli(api, config) {
 export default {
   id: "xero",
   name: "Xero",
-  description: "Connect OpenClaw to Xero to track cash flow, manage invoices and bills, review financial reports and prepare accounting changes for your approval.",
+  description: "Check cash flow, bills and invoices in Xero. Review changes before your agent makes them.",
   register(api) {
     const config = api.pluginConfig || {};
     const env = childEnvironment();

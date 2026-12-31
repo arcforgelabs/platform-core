@@ -107,7 +107,8 @@ def verify(archive, plugin, commit):
             require(not re.search(rb"-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[a-zA-Z0-9]{30,}", data),
                     "Credential marker in package")
             if path != "assets/icon.png":
-                require(b"\x00" not in data and data.decode("utf-8") is not None, "Unexpected binary")
+                data.decode("utf-8")
+                require(b"\x00" not in data, "Unexpected binary")
             files[path] = data
     proof = json.loads(files.pop("PROVENANCE.json"))
     directory = f"extensions/{plugin}"

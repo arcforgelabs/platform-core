@@ -32,7 +32,7 @@ OFFICIAL_DOCS = MODULE_ROOT / "docs" / "official-docs.json"
 INSTALLER = REPO_ROOT / "extensions" / "xero" / "scripts" / "install-xero-plugin"
 PLUGIN = REPO_ROOT / "extensions" / "xero"
 PLUGIN_OAUTH_APP = PLUGIN / "oauth-app.json"
-PLUGIN_VALIDATOR = Path(os.environ.get("PLUGIN_VALIDATOR", "validate_plugin.py"))
+PLUGIN_VALIDATOR = Path(os.environ.get("PLUGIN_VALIDATOR", ""))
 
 ARCHITECTURE_REQUIREMENTS: list[dict[str, Any]] = [
     {
@@ -609,7 +609,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     for harness in ("generic", "claude-desktop", "codex"):
         add_step(report, f"mcp_print_config_{harness}", [str(XERO_MCP), "print-config", "--harness", harness])
 
-    if PLUGIN_VALIDATOR.exists() and PLUGIN.exists():
+    if PLUGIN_VALIDATOR.is_absolute() and PLUGIN_VALIDATOR.is_file() and PLUGIN.exists():
         add_step(report, "plugin_validate", ["python3", str(PLUGIN_VALIDATOR), str(PLUGIN)])
     else:
         report["steps"].append(

@@ -71,7 +71,8 @@ A merge tests the packages. It never publishes an update.
 3. After merge, select **Release a ClawHub plugin** on main. Leave **publish**
    off for a preview. For an update, supply release notes and select **publish**.
    Check the source commit, version and SHA-256 in the run summary before
-   approving that artifact. The release job checks the same bytes, attests
+   approving that artifact. Inspect the unpacked archive privately for customer
+   data and secrets. Reject the release if that check is missing. The release job checks the same bytes, attests
    them and waits for ClawHub's result. If interrupted, check the existing
    version and attempt status before retrying.
 
