@@ -3,6 +3,7 @@ import { installation } from './installation'
 import {
   alarmFor,
   breakglassDelayMs,
+  checkAttendedGrant,
   checkGrant,
   decodeGrant,
   encodeGrant,
@@ -44,6 +45,71 @@ const glass = (over: Partial<Grant> = {}): Grant => ({
   until: iso(NOW + 4 * 3600 * 1000),
   approval: { kind: 'yubikey-job', job: JOB, approver: STAFF },
   ...over,
+})
+
+describe('attended support', () => {
+  const approved = {
+    staff: STAFF,
+    job: JOB,
+    account: 'c00001',
+    box: 'b00001',
+    level: 'box.root',
+  } as const
+  const grant = glass({
+    source: 'self',
+    lane: 'deep',
+    role: 'support-deep',
+    scope: { kind: 'box', account: approved.account, box: approved.box },
+    level: approved.level,
+    until: iso(NOW + 3600000),
+  })
+
+  it.each(['box.shell', 'box.root'] as const)(
+    'matches the approved operator and job for %s',
+    (level) => {
+      const request = { ...grant, level }
+      expect(checkAttendedGrant(request, { ...approved, level }, NOW)).toBe(
+        request
+      )
+    }
+  )
+
+  it.each([
+    { staff: OWNER },
+    { job: '00000000-0000-4000-8000-000000000002' },
+    { account: 'c00002' },
+    { box: 'b00002' },
+    { level: 'box.shell' as const },
+  ])('rejects a different approval context %o', (change) => {
+    expect(() =>
+      checkAttendedGrant(grant, { ...approved, ...change }, NOW)
+    ).toThrow(GrantError)
+  })
+
+  it('checks both the holder and the person who approved', () => {
+    const approval = { kind: 'yubikey-job' as const, job: JOB, approver: OWNER }
+    for (const change of [{ holders: [OWNER] }, { approval }]) {
+      expect(() =>
+        checkAttendedGrant({ ...grant, ...change }, approved, NOW)
+      ).toThrow(GrantError)
+    }
+  })
+
+  it('keeps emergency grants separate and checks the underlying grant', () => {
+    expect(() =>
+      checkAttendedGrant({ ...grant, source: 'breakglass' }, approved, NOW)
+    ).toThrow(/self-grant/)
+    expect(() =>
+      checkAttendedGrant({ ...grant, reason: '' }, approved, NOW)
+    ).toThrow(/reason/)
+  })
+
+  it.each([NOW - 1, NOW + 3600000, NaN])(
+    'refuses a closed or invalid time %s',
+    (now) => {
+      expect(() => checkAttendedGrant(grant, approved, now)).toThrow(GrantError)
+    }
+  )
 })
 
 describe('support grants', () => {

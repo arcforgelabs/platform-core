@@ -188,6 +188,48 @@ export function isOpen(g: Grant, now = Date.now()): boolean {
   return until !== null && until > now
 }
 
+// The caller verifies the Staff sign-in and loads a live, approved job
+// independently of the grant. Never populate this context from request JSON.
+// Matching records do not consume an approval or open a session.
+export type AttendedJob = {
+  staff: string
+  job: string
+  account: string
+  box: string
+  level: 'box.shell' | 'box.root'
+}
+
+// One Staff identity can request support across boxes. Each self-grant
+// must still match the current job, its exact target and its privilege.
+export function checkAttendedGrant(
+  grant: Grant,
+  approved: AttendedJob,
+  now = Date.now()
+): Grant {
+  checkGrant(grant, now)
+  if (
+    grant.source !== 'self' ||
+    grant.scope.kind !== 'box' ||
+    grant.approval.kind !== 'yubikey-job'
+  )
+    fail('expected an attended self-grant')
+  if (
+    grant.holders[0] !== approved.staff ||
+    grant.approval.approver !== approved.staff ||
+    grant.approval.job !== approved.job
+  )
+    fail('the Staff identity or approved job differs')
+  if (
+    grant.scope.account !== approved.account ||
+    grant.scope.box !== approved.box ||
+    grant.level !== approved.level
+  )
+    fail('the approved target or level differs')
+  if (!Number.isFinite(now) || !isOpen(grant, now))
+    fail('the attended grant is not open')
+  return grant
+}
+
 // What the grant must alarm. Breakglass, whole-account access and root
 // always page, even on purpose: they must never become normal work. A door
 // into a box emails the account's Owners, so a grant they did not make is
