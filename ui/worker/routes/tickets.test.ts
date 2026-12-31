@@ -1,4 +1,5 @@
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import {
   afterAll,
@@ -778,11 +779,7 @@ it.skipIf(process.env.ARC_SUPPORT_LAB !== '1')(
       )
       notes.set(
         scope,
-        'LAB-' +
-          String(
-            (notes.size + 1) * 100000 +
-              (crypto.getRandomValues(new Uint32Array(1))[0] % 100000)
-          )
+        'LAB-' + String((notes.size + 1) * 100000 + randomInt(100000))
       )
     }
     expect(new Set(notes.values()).size).toBe(3)
