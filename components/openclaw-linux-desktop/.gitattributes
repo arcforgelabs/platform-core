@@ -1,0 +1,2 @@
+# Git patches have a single space on empty context lines.
+*.patch text eol=lf whitespace=-blank-at-eol

@@ -1,0 +1,2958 @@
+diff --git a/apps/linux/README.md b/apps/linux/README.md
+index 8fb11f3e7..8bfc1a6f5 100644
+--- a/apps/linux/README.md
++++ b/apps/linux/README.md
+@@ -254,6 +254,18 @@ normal account home directory (`HOME`). Core deliberately denies native-service
+ when `HOME` or the profile's state directory is relocated. A temporary `HOME`
+ alone therefore cannot prove Gateway installation or runtime switching.
+ 
++### Use the Gateway browser on Linux
++
++New tabs opened from the Linux desktop Browser panel use local WebKit by default.
++Set `OPENCLAW_DESKTOP_BROWSER=gateway` in the Linux desktop process environment
++before launch to open tabs in the Gateway browser. The setting applies only to
++the Linux desktop panel.
++
++When you send a message with a local tab visible in that chat, the agent can
++inspect, click, and type in that tab. The Gateway must include the matching
++desktop browser support. A chat started without a visible local tab follows the
++Gateway's browser configuration.
++
+ ### Inline browser live regression on Linux
+ 
+ The existing first-run driver also exercises real native WebKit browser views
+diff --git a/apps/linux/src-tauri/Cargo.lock b/apps/linux/src-tauri/Cargo.lock
+index f7989d4a5..c71ee8426 100644
+--- a/apps/linux/src-tauri/Cargo.lock
++++ b/apps/linux/src-tauri/Cargo.lock
+@@ -3048,6 +3048,7 @@ dependencies = [
+  "futures-util",
+  "getrandom 0.4.3",
+  "gtk",
++ "javascriptcore-rs",
+  "keyring",
+  "libc",
+  "mdns-sd",
+diff --git a/apps/linux/src-tauri/Cargo.toml b/apps/linux/src-tauri/Cargo.toml
+index 07ab709ad..e76459dc0 100644
+--- a/apps/linux/src-tauri/Cargo.toml
++++ b/apps/linux/src-tauri/Cargo.toml
+@@ -66,6 +66,7 @@ libc = "0.2.191"
+ [target.'cfg(target_os = "linux")'.dependencies]
+ cairo-rs = { version = "0.18.5", features = ["png"] }
+ gtk = "0.18.2"
++javascriptcore-rs = "1.1.2"
+ webkit2gtk = { version = "2.0.2", features = ["v2_40"] }
+ x11 = { version = "2.21.0", features = ["xlib"] }
+ tauri-plugin-notifications = { git = "https://github.com/steipete/tauri-plugin-notifications.git", rev = "35d04a6af588a5d5d438da0320c7d95a877cfe14" }
+diff --git a/apps/linux/src-tauri/src/gateway_windows.rs b/apps/linux/src-tauri/src/gateway_windows.rs
+index 9732003bc..c1b1df024 100644
+--- a/apps/linux/src-tauri/src/gateway_windows.rs
++++ b/apps/linux/src-tauri/src/gateway_windows.rs
+@@ -1743,6 +1743,11 @@ impl GatewayWindows {
+     }
+ 
+     pub fn closed(&self, app: &AppHandle, label: &str) {
++        if let Some(browser) =
++            app.try_state::<crate::native_browser_bridge::NativeBrowserBridgeState>()
++        {
++            browser.clear_secondary(app, label);
++        }
+         let retired = self
+             .routing
+             .lock()
+@@ -2478,6 +2483,8 @@ fn reconcile_primary(app: &AppHandle, label: &str) -> Result<(), String> {
+ }
+ 
+ fn retire_document(app: &AppHandle, label: &str, error: &str) -> Result<(), String> {
++    app.state::<crate::native_browser_bridge::NativeBrowserBridgeState>()
++        .clear_secondary(app, label);
+     if let Some(previous) = app.get_webview(label) {
+         crate::window_chrome::loading(&previous);
+         crate::native_browser_platform::detach_surface(&previous)?;
+@@ -2503,14 +2510,20 @@ fn replace_document(
+         .map_err(|_| "Could not measure the Gateway window.")?;
+     crate::window_chrome::grant(app, label, &route.url)?;
+     let registration = owner.prepare_document(app, label, target, &route.url)?;
++    let (native_token, native_script) = app
++        .state::<crate::native_browser_bridge::NativeBrowserBridgeState>()
++        .prepare_secondary(app, label, &route.url)?
++        .map_or((None, None), |(token, script)| (Some(token), Some(script)));
+     let script = format!(
+-        "{}\n{}\n{}",
++        "{}\n{}\n{}\n{}",
+         route.auth_script.unwrap_or_default(),
+         crate::window_chrome::initialization_script(Some(&route.url), false),
+-        registration.script
++        registration.script,
++        native_script.as_deref().unwrap_or_default()
+     );
+     let browser_app = app.clone();
+     let page_registration = registration.clone();
++    let readiness_token = native_token.clone();
+     let builder = registration
+         .configure(WebviewBuilder::new(label, registration.initial_url()).incognito(true))
+         .initialization_script(script)
+@@ -2520,26 +2533,43 @@ fn replace_document(
+             NewWindowResponse::Deny
+         })
+         .on_page_load(move |view, payload| {
+-            page_registration.page_load(
+-                view,
+-                payload.url(),
+-                matches!(payload.event(), PageLoadEvent::Started),
+-            );
++            let started = matches!(payload.event(), PageLoadEvent::Started);
++            page_registration.page_load(view.clone(), payload.url(), started);
++            if started && payload.url().as_str() != "about:blank" {
++                if let Some(token) = native_token.as_deref() {
++                    crate::native_browser_bridge::secondary_page_load(
++                        view,
++                        payload.url(),
++                        true,
++                        token,
++                    );
++                }
++            }
+         });
+     let view = window
+         .add_child(builder, LogicalPosition::new(0, 0), size)
+-        .map_err(|_| "Could not open OpenClaw for this Gateway.")?;
++        .map_err(|_| {
++            app.state::<crate::native_browser_bridge::NativeBrowserBridgeState>()
++                .clear_secondary(app, label);
++            "Could not open OpenClaw for this Gateway."
++        })?;
+     #[cfg(target_os = "macos")]
+     crate::window_chrome_macos::install_webview(&view)
+         .map_err(|_| "Could not prepare Gateway window controls.")?;
+     crate::window_chrome::observe_history(&view);
+-    registration.start(view.clone(), |_| {});
++    registration.start(view.clone(), move |view| {
++        if let Some(token) = readiness_token.as_deref() {
++            if let Ok(url) = view.url() {
++                crate::native_browser_bridge::secondary_page_load(view.clone(), &url, false, token);
++            }
++        }
++    });
+     Ok(view)
+ }
+ 
+ enum WindowSelection {
+     Current { label: String, remember: bool },
+-    New,
++    New { remember: bool },
+     Reuse,
+ }
+ 
+@@ -2558,7 +2588,8 @@ async fn select_window(
+                 }
+                 *remember
+             }
+-            WindowSelection::New | WindowSelection::Reuse => true,
++            WindowSelection::New { remember } => *remember,
++            WindowSelection::Reuse => true,
+         };
+         if let Some(source) = &source {
+             let view = app.get_webview(&source.label).ok_or(STALE)?;
+@@ -2573,7 +2604,7 @@ async fn select_window(
+             .explicit_selection();
+         let (label, focus, created) = match selection {
+             WindowSelection::Current { label, .. } => (label, None, false),
+-            WindowSelection::New | WindowSelection::Reuse => {
++            WindowSelection::New { .. } | WindowSelection::Reuse => {
+                 let existing = if matches!(selection, WindowSelection::Reuse) {
+                     owner
+                         .routing
+@@ -2843,6 +2874,27 @@ pub(crate) async fn open_discovered(app: AppHandle, url: Url, name: String) -> R
+     select_window(app, target, None, WindowSelection::Reuse).await
+ }
+ 
++#[cfg(target_os = "linux")]
++pub(crate) async fn open_startup_gateway(app: AppHandle, name: String) -> Result<(), String> {
++    let profiles = Arc::clone(&app.state::<GatewayWindows>().profiles);
++    let target = tauri::async_runtime::spawn_blocking(move || {
++        let mut matching = profiles
++            .list()?
++            .into_iter()
++            .filter(|profile| profile.name == name);
++        let profile = matching
++            .next()
++            .ok_or_else(|| format!("The saved Gateway \"{name}\" could not be found."))?;
++        if matching.next().is_some() {
++            return Err(format!("More than one saved Gateway is named \"{name}\"."));
++        }
++        Ok::<_, String>(profile.id)
++    })
++    .await
++    .map_err(|_| "Could not read the saved Gateways.".to_string())??;
++    select_window(app, target, None, WindowSelection::New { remember: false }).await
++}
++
+ fn local_settings_url(url: &Url) -> bool {
+     ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+         || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost")))
+@@ -2965,7 +3017,13 @@ pub(crate) async fn gateway_request(
+             select_window(app, target, Some(source), selection).await?;
+         }
+         "open-window" => {
+-            select_window(app, target, Some(source), WindowSelection::New).await?;
++            select_window(
++                app,
++                target,
++                Some(source),
++                WindowSelection::New { remember: true },
++            )
++            .await?;
+         }
+         "reconnect-cancel" | "open-settings" => {
+             let settings = action == "open-settings";
+@@ -3059,7 +3117,7 @@ pub(crate) async fn gateway_profile_request(
+             .to_string();
+         app.state::<GatewayWindows>().profiles.get(&id)?;
+         if label == SETTINGS {
+-            select_window(app, id, None, WindowSelection::New).await?;
++            select_window(app, id, None, WindowSelection::New { remember: true }).await?;
+         } else {
+             let intent = on_main(&app, move |app| {
+                 let view = app.get_webview(&label).ok_or(STALE)?;
+@@ -3274,7 +3332,7 @@ pub(crate) fn handle_menu(app: &AppHandle, id: &str) -> bool {
+     let (target, selection) = if let Some(id) = id.strip_prefix("gateway-focus:") {
+         (id, WindowSelection::Reuse)
+     } else if let Some(id) = id.strip_prefix("gateway-new:") {
+-        (id, WindowSelection::New)
++        (id, WindowSelection::New { remember: true })
+     } else {
+         return false;
+     };
+diff --git a/apps/linux/src-tauri/src/main.rs b/apps/linux/src-tauri/src/main.rs
+index b3949ca22..80f753e76 100644
+--- a/apps/linux/src-tauri/src/main.rs
++++ b/apps/linux/src-tauri/src/main.rs
+@@ -30,6 +30,8 @@ mod keep_awake_platform;
+ mod keep_awake_tests;
+ mod native_browser;
+ mod native_browser_bridge;
++#[cfg(target_os = "linux")]
++mod native_browser_cursor;
+ mod native_browser_platform;
+ mod native_device_settings;
+ mod notify;
+@@ -3597,6 +3599,20 @@ fn main() {
+         state.start_tunnel_monitor(app.handle().clone());
+         // Single-instance admission is complete; Chrome setup never follows a remote dashboard.
+         state.inner.chrome_setup.start(app.handle().clone());
++        #[cfg(target_os = "linux")]
++        if let Ok(name) = std::env::var("OPENCLAW_DESKTOP_STARTUP_GATEWAY") {
++            use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
++            let app = app.handle().clone();
++            tauri::async_runtime::spawn(async move {
++                if let Err(error) = gateway_windows::open_startup_gateway(app.clone(), name).await {
++                    app.dialog()
++                        .message(error)
++                        .title("Open saved Gateway")
++                        .kind(MessageDialogKind::Error)
++                        .show(|_| {});
++                }
++            });
++        }
+         Ok(())
+     });
+     let builder = builder.invoke_handler(tauri::generate_handler![
+@@ -3658,13 +3674,20 @@ fn main() {
+             {
+                 window_chrome::publish(window);
+             }
+-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Resized(_)) {
++            if matches!(event, tauri::WindowEvent::Resized(_)) {
+                 let app = window.app_handle().clone();
+-                tauri::async_runtime::spawn(async move {
+-                    app.state::<native_browser::NativeBrowserState>()
+-                        .resize(&app)
+-                        .await;
+-                });
++                let browser = if window.label() == "main" {
++                    app.try_state::<native_browser::NativeBrowserState>()
++                        .map(|browser| browser.inner().clone())
++                } else {
++                    app.try_state::<native_browser_bridge::NativeBrowserBridgeState>()
++                        .and_then(|bridge| bridge.secondary_browser(window.label()))
++                };
++                if let Some(browser) = browser {
++                    tauri::async_runtime::spawn(async move {
++                        browser.resize(&app).await;
++                    });
++                }
+             }
+             if window.label() == quickchat::QUICKCHAT_LABEL {
+                 match event {
+diff --git a/apps/linux/src-tauri/src/native_browser.rs b/apps/linux/src-tauri/src/native_browser.rs
+index a55f019a3..89411392b 100644
+--- a/apps/linux/src-tauri/src/native_browser.rs
++++ b/apps/linux/src-tauri/src/native_browser.rs
+@@ -13,10 +13,13 @@ use tokio::sync::Mutex;
+ #[derive(Clone, Default)]
+ pub struct NativeBrowserState {
+     inner: Arc<Mutex<BrowserHost>>,
++    #[cfg(target_os = "linux")]
++    agent_turns: Arc<std::sync::Mutex<HashMap<String, AgentTurn>>>,
+ }
+ 
+ #[derive(Default)]
+ struct BrowserHost {
++    owner: Option<(String, String)>,
+     revision: u64,
+     order: u64,
+     tabs: Vec<Tab>,
+@@ -43,8 +46,18 @@ struct Tab {
+     initial_alias: Option<String>,
+     #[serde(skip)]
+     initial_finished: bool,
+-    #[serde(skip)]
++    // The desktop annotation toolbar uses this state even when the attempted URL is retained.
+     failed: bool,
++    #[cfg(target_os = "linux")]
++    #[serde(skip)]
++    navigation: Arc<NavigationProgress>,
++}
++
++#[cfg(target_os = "linux")]
++struct AgentTurn {
++    session_key: String,
++    tab_id: String,
++    inspection: Option<(u64, Value)>,
+ }
+ 
+ impl Tab {
+@@ -94,6 +107,11 @@ struct Presentation {
+     order: u64,
+ }
+ 
++struct NavigationProgress {
++    epoch: AtomicU64,
++    failed_epoch: AtomicU64,
++}
++
+ #[derive(Deserialize)]
+ #[serde(
+     tag = "type",
+@@ -133,6 +151,37 @@ enum Request {
+         x: f64,
+         y: f64,
+     },
++    #[cfg(target_os = "linux")]
++    AskAdjust {
++        tab_id: String,
++        url: String,
++        targets: Vec<platform::AskTarget>,
++        preview: bool,
++    },
++    #[cfg(target_os = "linux")]
++    AgentTarget {
++        session_key: String,
++    },
++    #[cfg(target_os = "linux")]
++    AgentBind {
++        run_id: String,
++        session_key: String,
++        tab_id: String,
++    },
++    #[cfg(target_os = "linux")]
++    AgentCancel {
++        run_id: String,
++    },
++    #[cfg(target_os = "linux")]
++    AgentAction {
++        run_id: String,
++        session_key: String,
++        tab_id: String,
++        action: AgentAction,
++        deadline: u64,
++        #[serde(default)]
++        cursor_palette: crate::native_browser_cursor::Palette,
++    },
+     Download {
+         tab_id: String,
+     },
+@@ -147,6 +196,15 @@ enum Request {
+     },
+ }
+ 
++#[cfg(target_os = "linux")]
++#[derive(Deserialize)]
++#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
++enum AgentAction {
++    Inspect,
++    Click { x: f64, y: f64 },
++    Type { text: String },
++}
++
+ fn identifier(value: &str) -> Result<(), String> {
+     if value.is_empty() || value.trim() != value || value.len() > 4096 {
+         return Err("Invalid browser identifier.".into());
+@@ -165,6 +223,16 @@ fn browser_url(value: &str) -> Result<Url, String> {
+ }
+ 
+ impl BrowserHost {
++    fn dashboard_label(&self) -> &str {
++        self.owner
++            .as_ref()
++            .map_or("main", |(label, _)| label.as_str())
++    }
++
++    fn dashboard_token(&self) -> Option<&str> {
++        self.owner.as_ref().map(|(_, token)| token.as_str())
++    }
++
+     fn tab(&self, id: &str) -> Result<&Tab, String> {
+         identifier(id)?;
+         self.tabs
+@@ -202,9 +270,11 @@ impl BrowserHost {
+         self.revision += 1;
+         let state = json!({ "revision": self.revision, "tabs": self.tabs });
+         if let (Some(view), Some(script)) = (
+-            app.get_webview("main"),
+-            crate::native_browser_bridge::publication_script(
++            app.get_webview(self.dashboard_label()),
++            crate::native_browser_bridge::publication_for_window(
+                 app,
++                self.dashboard_label(),
++                self.dashboard_token(),
+                 &state.to_string(),
+                 crate::native_browser_bridge::Publication::Browser,
+             ),
+@@ -213,6 +283,14 @@ impl BrowserHost {
+         }
+     }
+ 
++    #[cfg(target_os = "linux")]
++    fn presented_tab_for(&self, session_key: &str) -> Option<&Tab> {
++        let active = self.presentations.values().max_by_key(|item| item.order)?;
++        self.tabs
++            .iter()
++            .find(|tab| tab.id == active.tab_id && tab.session_key == session_key)
++    }
++
+     fn presentation(&self, id: &str) -> Option<&Presentation> {
+         self.presentations
+             .values()
+@@ -222,8 +300,8 @@ impl BrowserHost {
+ 
+     async fn layout(&self, app: &AppHandle) -> Result<(), String> {
+         let window = app
+-            .get_window("main")
+-            .ok_or_else(|| "The main window is unavailable.".to_string())?;
++            .get_window(self.dashboard_label())
++            .ok_or_else(|| "The browser window is unavailable.".to_string())?;
+         let scale = window.scale_factor().map_err(|error| error.to_string())?;
+         let size = window.inner_size().map_err(|error| error.to_string())?;
+         for tab in &self.tabs {
+@@ -245,9 +323,15 @@ impl BrowserHost {
+                 .await?;
+             }
+             let visible = rect.is_some()
+-                && app.get_webview("main").is_some_and(|dashboard| {
+-                    crate::native_browser_bridge::dashboard_is_current(app, &dashboard)
+-                });
++                && app
++                    .get_webview(self.dashboard_label())
++                    .is_some_and(|dashboard| {
++                        crate::native_browser_bridge::dashboard_is_current(
++                            app,
++                            &dashboard,
++                            self.dashboard_token(),
++                        )
++                    });
+             if visible { view.show() } else { view.hide() }.map_err(|error| error.to_string())?;
+         }
+         Ok(())
+@@ -255,6 +339,16 @@ impl BrowserHost {
+ }
+ 
+ impl NativeBrowserState {
++    pub fn for_window(label: &str, token: &str) -> Self {
++        Self {
++            inner: Arc::new(Mutex::new(BrowserHost {
++                owner: Some((label.to_owned(), token.to_owned())),
++                ..BrowserHost::default()
++            })),
++            ..Self::default()
++        }
++    }
++
+     pub async fn publish(&self, app: &AppHandle) {
+         self.inner.lock().await.publish(app);
+     }
+@@ -266,6 +360,10 @@ impl NativeBrowserState {
+     }
+ 
+     pub async fn reset(&self, app: &AppHandle) {
++        #[cfg(target_os = "linux")]
++        if let Ok(mut turns) = self.agent_turns.lock() {
++            turns.clear();
++        }
+         let mut host = self.inner.lock().await;
+         host.presentations.clear();
+         for tab in host.tabs.drain(..) {
+@@ -293,10 +391,24 @@ impl NativeBrowserState {
+         generation: Option<u64>,
+     ) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'a>> {
+         Box::pin(async move {
++            let owner_token = host.dashboard_token().map(str::to_owned);
++            let owner_label = host.dashboard_label().to_owned();
+             let current = || {
+-                if generation.is_some_and(|generation| {
+-                    !crate::native_browser_bridge::request_is_current(app, generation)
+-                }) {
++                let valid = match generation {
++                    Some(generation) => {
++                        crate::native_browser_bridge::request_is_current(app, generation)
++                    }
++                    None => owner_token.as_deref().is_none_or(|token| {
++                        app.get_webview(&owner_label).is_some_and(|dashboard| {
++                            crate::native_browser_bridge::dashboard_is_current(
++                                app,
++                                &dashboard,
++                                Some(token),
++                            )
++                        })
++                    }),
++                };
++                if !valid {
+                     Err("The native browser document changed.".to_string())
+                 } else {
+                     Ok(())
+@@ -310,11 +422,12 @@ impl NativeBrowserState {
+                 return Err("This browser tab already exists.".into());
+             }
+             let window = app
+-                .get_window("main")
+-                .ok_or_else(|| "The main window is unavailable.".to_string())?;
++                .get_window(host.dashboard_label())
++                .ok_or_else(|| "The browser window is unavailable.".to_string())?;
+             let dashboard = app
+-                .get_webview("main")
++                .get_webview(host.dashboard_label())
+                 .ok_or_else(|| "OpenClaw is unavailable.".to_string())?;
++            current()?;
+             platform::prepare_surface(&dashboard).await?;
+             current()?;
+             // WebView labels are generated by the host, never controlled by page input.
+@@ -333,10 +446,11 @@ impl NativeBrowserState {
+             let bootstrap = Arc::new(AtomicBool::new(true));
+             let navigation_bootstrap = bootstrap.clone();
+             let load_bootstrap = bootstrap.clone();
+-            let navigation_epoch = Arc::new(AtomicU64::new(0));
+-            let navigation_clock = navigation_epoch.clone();
+-            let failed_epoch = Arc::new(AtomicU64::new(u64::MAX));
+-            let navigation_failure = failed_epoch.clone();
++            let navigation_progress = Arc::new(NavigationProgress {
++                epoch: AtomicU64::new(0),
++                failed_epoch: AtomicU64::new(u64::MAX),
++            });
++            let policy_progress = navigation_progress.clone();
+             let builder = WebviewBuilder::new(
+                 &label,
+                 WebviewUrl::External(Url::parse("about:blank").expect("valid blank URL")),
+@@ -348,23 +462,27 @@ impl NativeBrowserState {
+                 if browser_url(url.as_str()).is_err() {
+                     return false;
+                 }
+-                let clock = navigation_clock.clone();
+-                let event = clock.fetch_add(1, Ordering::SeqCst) + 1;
+-                let failure = navigation_failure.clone();
++                if cfg!(target_os = "linux") {
++                    // WebKitGTK asks for policy decisions on embedded frames as well.
++                    // Keep the policy here and publish only the WebView's top-level state.
++                    return true;
++                }
++                let progress = policy_progress.clone();
++                let event = progress.epoch.fetch_add(1, Ordering::SeqCst) + 1;
+                 let owner = navigation_owner.clone();
+                 let app = navigation_app.clone();
+                 let label = navigation_label.clone();
+                 let url = url.to_string();
+                 tauri::async_runtime::spawn(async move {
+                     let mut host = owner.inner.lock().await;
+-                    if let Some(tab) = host.current_tab(&label, &clock, event) {
++                    if let Some(tab) = host.current_tab(&label, &progress.epoch, event) {
+                         if tab.initial_finished && tab.url != url {
+                             tab.initial_alias = None;
+                         }
+                         tab.loading = url != "about:blank";
+                         tab.failed = false;
+                         tab.url = url;
+-                        if failure.load(Ordering::SeqCst) == event {
++                        if progress.failed_epoch.load(Ordering::SeqCst) == event {
+                             tab.navigation_failed();
+                         }
+                         host.publish(&app);
+@@ -373,7 +491,7 @@ impl NativeBrowserState {
+                 true
+             })
+             .on_page_load(move |view, payload| {
+-                if load_bootstrap.load(Ordering::SeqCst) {
++                if cfg!(target_os = "linux") || load_bootstrap.load(Ordering::SeqCst) {
+                     return;
+                 }
+                 let owner = load_owner.clone();
+@@ -451,20 +569,24 @@ impl NativeBrowserState {
+                 .into(),
+                 opener_tab_id,
+                 label,
++                #[cfg(target_os = "linux")]
++                navigation: Arc::clone(&navigation_progress),
+             });
+             let prepared = async {
+                 let observer_owner = self.clone();
+                 let observer_app = app.clone();
+                 let observer_label = view.label().to_string();
+                 let refresh_clock = Arc::new(AtomicU64::new(0));
++                let refresh_progress = navigation_progress.clone();
+                 platform::observe_navigation(&view, move || {
+                     let owner = observer_owner.clone();
+                     let app = observer_app.clone();
+                     let label = observer_label.clone();
+                     let clock = refresh_clock.clone();
+                     let event = clock.fetch_add(1, Ordering::SeqCst) + 1;
++                    let progress = refresh_progress.clone();
+                     tauri::async_runtime::spawn(async move {
+-                        owner.refresh(&app, &label, clock, event).await;
++                        owner.refresh(&app, &label, clock, event, &progress).await;
+                     });
+                 })
+                 .await?;
+@@ -472,18 +594,24 @@ impl NativeBrowserState {
+                 let failure_app = app.clone();
+                 let failure_label = view.label().to_string();
+                 platform::observe_navigation_events(&view, move |navigation| {
++                    if cfg!(target_os = "linux") && navigation == platform::NavigationEvent::Started
++                    {
++                        navigation_progress.epoch.fetch_add(1, Ordering::SeqCst);
++                    }
+                     if navigation != platform::NavigationEvent::Failed {
+                         return;
+                     }
+-                    let event = navigation_epoch.load(Ordering::SeqCst);
+-                    failed_epoch.store(event, Ordering::SeqCst);
+-                    let clock = navigation_epoch.clone();
++                    let event = navigation_progress.epoch.load(Ordering::SeqCst);
++                    navigation_progress
++                        .failed_epoch
++                        .store(event, Ordering::SeqCst);
++                    let progress = navigation_progress.clone();
+                     let owner = failure_owner.clone();
+                     let app = failure_app.clone();
+                     let label = failure_label.clone();
+                     tauri::async_runtime::spawn(async move {
+                         let mut host = owner.inner.lock().await;
+-                        if let Some(tab) = host.current_tab(&label, &clock, event) {
++                        if let Some(tab) = host.current_tab(&label, &progress.epoch, event) {
+                             tab.navigation_failed();
+                             host.publish(&app);
+                         }
+@@ -507,11 +635,18 @@ impl NativeBrowserState {
+         })
+     }
+ 
+-    async fn refresh(&self, app: &AppHandle, label: &str, clock: Arc<AtomicU64>, event: u64) {
++    async fn refresh(
++        &self,
++        app: &AppHandle,
++        label: &str,
++        clock: Arc<AtomicU64>,
++        event: u64,
++        progress: &NavigationProgress,
++    ) {
+         let Some(view) = app.get_webview(label) else {
+             return;
+         };
+-        let Ok((url, title, back, forward)) = platform::navigation_state(&view).await else {
++        let Ok(navigation) = platform::navigation_state(&view).await else {
+             return;
+         };
+         if clock.load(Ordering::SeqCst) != event {
+@@ -519,15 +654,33 @@ impl NativeBrowserState {
+         }
+         let mut host = self.inner.lock().await;
+         if let Some(tab) = host.current_tab(label, &clock, event) {
+-            if browser_url(&url).is_ok() {
+-                if tab.initial_finished && tab.url != url.as_str() {
++            if let Some(loading) = navigation.loading {
++                if navigation.url == "about:blank" && tab.url != "about:blank" {
++                    return;
++                }
++                let failed_this_load = progress.epoch.load(Ordering::SeqCst)
++                    == progress.failed_epoch.load(Ordering::SeqCst);
++                // WebKit's stock error document starts a new load without an HTTP response.
++                // Keep the failure visible until an actual HTTP page finishes loading.
++                if failed_this_load {
++                    tab.failed = true;
++                } else if !loading && navigation.has_http_response {
++                    tab.failed = false;
++                }
++                tab.loading = loading && !failed_this_load;
++            }
++            if browser_url(&navigation.url).is_ok() {
++                if tab.initial_finished && tab.url != navigation.url {
+                     tab.initial_alias = None;
+                 }
+-                tab.url = url;
++                tab.url = navigation.url;
++                if navigation.loading == Some(false) {
++                    tab.initial_finished = true;
++                }
+             }
+-            tab.title = title;
+-            tab.can_go_back = back;
+-            tab.can_go_forward = forward;
++            tab.title = navigation.title;
++            tab.can_go_back = navigation.can_go_back;
++            tab.can_go_forward = navigation.can_go_forward;
+             host.publish(app);
+         }
+     }
+@@ -562,6 +715,17 @@ impl NativeBrowserState {
+     ) -> Result<Value, String> {
+         let request: Request = serde_json::from_value(message)
+             .map_err(|_| "Invalid native browser request.".to_string())?;
++        #[cfg(target_os = "linux")]
++        if let Request::AgentCancel { run_id } = &request {
++            if !crate::native_browser_bridge::request_is_current(app, generation) {
++                return Err("The native browser document changed.".into());
++            }
++            self.agent_turns
++                .lock()
++                .map_err(|_| "Cannot close the local browser turn.")?
++                .remove(run_id);
++            return Ok(json!({ "ok": true }));
++        }
+         let mut host = self.inner.lock().await;
+         if !crate::native_browser_bridge::request_is_current(app, generation) {
+             return Err("The native browser document changed.".into());
+@@ -659,6 +823,151 @@ impl NativeBrowserState {
+                 }
+                 host.publish(app);
+             }
++            #[cfg(target_os = "linux")]
++            Request::AgentTarget { session_key } => {
++                let tab = host.presented_tab_for(&session_key);
++                return Ok(json!({ "ok": true, "tabId": tab.map(|tab| &tab.id) }));
++            }
++            #[cfg(target_os = "linux")]
++            Request::AgentBind {
++                run_id,
++                session_key,
++                tab_id,
++            } => {
++                identifier(&run_id)?;
++                host.presented_tab_for(&session_key)
++                    .filter(|tab| tab.id == tab_id)
++                    .ok_or("The local browser tab is no longer selected.")?;
++                self.agent_turns
++                    .lock()
++                    .map_err(|_| "Cannot start the local browser turn.")?
++                    .entry(run_id)
++                    .or_insert(AgentTurn {
++                        session_key,
++                        tab_id,
++                        inspection: None,
++                    });
++            }
++            #[cfg(target_os = "linux")]
++            Request::AgentCancel { .. } => unreachable!("handled before the browser lock"),
++            #[cfg(target_os = "linux")]
++            Request::AgentAction {
++                run_id,
++                session_key,
++                tab_id,
++                action,
++                deadline,
++                cursor_palette,
++            } => {
++                let tab = host
++                    .presented_tab_for(&session_key)
++                    .filter(|tab| tab.id == tab_id && !tab.loading && !tab.failed)
++                    .ok_or("The local browser tab is no longer selected or is still loading.")?;
++                let view = host.view(app, &tab.id)?;
++                let navigation = Arc::clone(&tab.navigation);
++                let epoch = navigation.epoch.load(Ordering::SeqCst);
++                let turns = Arc::clone(&self.agent_turns);
++                let inspecting = matches!(action, AgentAction::Inspect);
++                let inspected_page = if inspecting {
++                    Value::Null
++                } else {
++                    turns
++                        .lock()
++                        .map_err(|_| "The local browser turn ended.")?
++                        .get(&run_id)
++                        .and_then(|turn| turn.inspection.as_ref())
++                        .filter(|(observed_epoch, _)| *observed_epoch == epoch)
++                        .map(|(_, page)| page.clone())
++                        .ok_or("The page changed. Inspect the visible page before acting.")?
++                };
++                let admitted_run = run_id.clone();
++                let admit = move || -> Result<(), String> {
++                    let turns = turns.lock().map_err(|_| "The local browser turn ended.")?;
++                    let target = turns
++                        .get(&admitted_run)
++                        .filter(|turn| turn.session_key == session_key && turn.tab_id == tab_id)
++                        .ok_or("The local browser turn ended.")?;
++                    if navigation.epoch.load(Ordering::SeqCst) != epoch
++                        || (!inspecting
++                            && target.inspection.as_ref().map(|(epoch, _)| *epoch) != Some(epoch))
++                    {
++                        return Err(
++                            "The page changed. Inspect the visible page before acting.".into()
++                        );
++                    }
++                    let now = std::time::SystemTime::now()
++                        .duration_since(std::time::UNIX_EPOCH)
++                        .map_err(|_| "The desktop clock is unavailable.")?;
++                    if now.as_millis() >= u128::from(deadline) {
++                        return Err("The local browser action expired.".into());
++                    }
++                    Ok(())
++                };
++                match action {
++                    AgentAction::Inspect => {
++                        admit()?;
++                        let page = platform::inspect_visible_page(&view).await?;
++                        admit()?;
++                        if let Some(turn) = self
++                            .agent_turns
++                            .lock()
++                            .map_err(|_| "The local browser turn ended.")?
++                            .get_mut(&run_id)
++                        {
++                            turn.inspection = Some((epoch, page.clone()));
++                        }
++                        let mut page = page;
++                        if let Some(page) = page.as_object_mut() {
++                            page.remove("documentUrl");
++                            page.remove("documentTimeOrigin");
++                            if let Some(elements) =
++                                page.get_mut("elements").and_then(Value::as_array_mut)
++                            {
++                                for element in elements.iter_mut().filter_map(Value::as_object_mut)
++                                {
++                                    element.remove("path");
++                                    element.remove("markup");
++                                }
++                            }
++                        }
++                        return Ok(json!({ "ok": true, "page": page }));
++                    }
++                    AgentAction::Click { x, y } => {
++                        platform::click_visible_page(
++                            &view,
++                            x,
++                            y,
++                            &inspected_page,
++                            cursor_palette,
++                            admit,
++                        )
++                        .await?
++                    }
++                    AgentAction::Type { text }
++                        if !text.is_empty()
++                            && text.encode_utf16().count() <= 4_000
++                            && !text.contains('\0') =>
++                    {
++                        platform::type_in_visible_page(&view, text, &inspected_page, admit).await?;
++                    }
++                    AgentAction::Type { .. } => return Err("Invalid browser input text.".into()),
++                }
++            }
++            #[cfg(target_os = "linux")]
++            Request::AskAdjust {
++                tab_id,
++                url,
++                targets,
++                preview,
++            } => {
++                let tab = host.tab(&tab_id)?;
++                if tab.loading || tab.url != url || host.presentation(&tab_id).is_some() {
++                    return Err("The page changed. Pick the element again to adjust it.".into());
++                }
++                let view = host.view(app, &tab_id)?;
++                // Let a tab switch or return to the live view proceed after restoration.
++                return platform::ask_adjust(&view, &url, &targets, preview).await;
++            }
+             ref operation @ (Request::Snapshot { ref tab_id }
+             | Request::Download { ref tab_id }
+             | Request::Inspect { ref tab_id, .. }) => {
+@@ -713,6 +1022,11 @@ mod tests {
+             initial_alias: alias.map(String::from),
+             initial_finished: true,
+             failed: false,
++            #[cfg(target_os = "linux")]
++            navigation: Arc::new(NavigationProgress {
++                epoch: AtomicU64::new(0),
++                failed_epoch: AtomicU64::new(u64::MAX),
++            }),
+         }
+     }
+ 
+diff --git a/apps/linux/src-tauri/src/native_browser_bridge.rs b/apps/linux/src-tauri/src/native_browser_bridge.rs
+index 3ff0f5b39..f96d84212 100644
+--- a/apps/linux/src-tauri/src/native_browser_bridge.rs
++++ b/apps/linux/src-tauri/src/native_browser_bridge.rs
+@@ -2,7 +2,8 @@
+ use crate::gateway_windows::matches_route as matches_dashboard;
+ use crate::native_browser::NativeBrowserState;
+ use serde_json::{json, Value};
+-use std::collections::HashSet;
++use std::collections::{HashMap, HashSet};
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::Mutex;
+ use tauri::ipc::CapabilityBuilder;
+ use tauri::{AppHandle, Manager, State, Url, Webview};
+@@ -14,6 +15,23 @@ pub(crate) struct DashboardDocument {
+     token: String,
+     pub(crate) generation: u64,
+     ready: bool,
++    local_browser: bool,
++}
++
++static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
++
++fn next_generation() -> u64 {
++    NEXT_GENERATION.fetch_add(1, Ordering::Relaxed)
++}
++
++struct SecondaryBrowser {
++    document: DashboardDocument,
++    browser: NativeBrowserState,
++}
++
++fn prefers_local_browser() -> bool {
++    !cfg!(target_os = "linux")
++        || std::env::var("OPENCLAW_DESKTOP_BROWSER").as_deref() != Ok("gateway")
+ }
+ 
+ #[derive(Default)]
+@@ -22,6 +40,8 @@ struct BridgeState {
+     generation: u64,
+     reset_pending: bool,
+     granted_origins: HashSet<String>,
++    secondary: HashMap<String, SecondaryBrowser>,
++    granted_secondary: HashSet<(String, String)>,
+ }
+ 
+ #[derive(Default)]
+@@ -77,16 +97,17 @@ impl NativeBrowserBridgeState {
+                 .map_err(|error| format!("Could not enable the native browser: {error}"))?;
+             state.granted_origins.insert(origin);
+         }
+-        state.generation = state.generation.wrapping_add(1);
++        state.generation = next_generation();
+         let document = DashboardDocument {
+             url: dashboard.clone(),
+             token: uuid::Uuid::new_v4().to_string(),
+             generation: state.generation,
+             ready: false,
++            local_browser: prefers_local_browser(),
+         };
+         let script = format!(
+             "{}\n{}",
+-            initialization_script(&document),
++            initialization_script(&document, true),
+             crate::window_chrome::initialization_script(Some(dashboard), true)
+         );
+         state.document = Some(document);
+@@ -96,7 +117,7 @@ impl NativeBrowserBridgeState {
+ 
+     pub fn clear(&self, app: &AppHandle) {
+         if let Ok(mut state) = self.inner.lock() {
+-            state.generation = state.generation.wrapping_add(1);
++            state.generation = next_generation();
+             state.document = None;
+             state.reset_pending = true;
+         }
+@@ -115,15 +136,89 @@ impl NativeBrowserBridgeState {
+         });
+     }
+ 
++    pub fn prepare_secondary(
++        &self,
++        app: &AppHandle,
++        label: &str,
++        dashboard: &Url,
++    ) -> Result<Option<(String, String)>, String> {
++        if !cfg!(target_os = "linux") || !prefers_local_browser() {
++            return Ok(None);
++        }
++        let mut state = self
++            .inner
++            .lock()
++            .map_err(|_| "Native browser bridge is unavailable.")?;
++        let origin = dashboard.origin().ascii_serialization();
++        let grant = (label.to_owned(), origin.clone());
++        if !state.granted_secondary.contains(&grant) {
++            app.add_capability(
++                CapabilityBuilder::new(format!("native-browser-{}", uuid::Uuid::new_v4()))
++                    .local(false)
++                    .remote(format!("{origin}/*"))
++                    .webview(label)
++                    .permission("allow-native-browser-request"),
++            )
++            .map_err(|error| format!("Could not enable the native browser: {error}"))?;
++            state.granted_secondary.insert(grant);
++        }
++        let token = uuid::Uuid::new_v4().to_string();
++        let document = DashboardDocument {
++            url: dashboard.clone(),
++            token: token.clone(),
++            generation: next_generation(),
++            ready: false,
++            local_browser: true,
++        };
++        let script = initialization_script(&document, false);
++        state.secondary.insert(
++            label.to_owned(),
++            SecondaryBrowser {
++                document,
++                browser: NativeBrowserState::for_window(label, &token),
++            },
++        );
++        Ok(Some((token, script)))
++    }
++
++    pub fn clear_secondary(&self, app: &AppHandle, label: &str) {
++        let browser = self
++            .inner
++            .lock()
++            .ok()
++            .and_then(|mut state| state.secondary.remove(label));
++        if let Some(browser) = browser {
++            let app = app.clone();
++            tauri::async_runtime::spawn(async move {
++                browser.browser.reset(&app).await;
++            });
++        }
++    }
++
++    pub fn secondary_browser(&self, label: &str) -> Option<NativeBrowserState> {
++        Some(
++            self.inner
++                .lock()
++                .ok()?
++                .secondary
++                .get(label)?
++                .browser
++                .clone(),
++        )
++    }
++
+     pub(crate) fn authorize(&self, webview: &Webview, token: &str) -> Option<DashboardDocument> {
+         if webview.label() != "main" {
+             return None;
+         }
++        self.authorize_browser(webview, token)
++    }
++
++    fn authorize_browser(&self, webview: &Webview, token: &str) -> Option<DashboardDocument> {
+         let url = webview.url().ok()?;
+         let state = self.inner.lock().ok()?;
+         state
+-            .document
+-            .as_ref()
++            .document_for(webview.label())
+             .filter(|document| {
+                 document.ready && document.token == token && matches_dashboard(&url, &document.url)
+             })
+@@ -150,6 +245,28 @@ impl NativeBrowserBridgeState {
+     }
+ }
+ 
++impl BridgeState {
++    fn document_for(&self, label: &str) -> Option<&DashboardDocument> {
++        if label == "main" {
++            self.document.as_ref()
++        } else {
++            self.secondary.get(label).map(|window| &window.document)
++        }
++    }
++
++    fn document_at_generation(&self, generation: u64) -> Option<(&str, &DashboardDocument)> {
++        self.document
++            .iter()
++            .map(|document| ("main", document))
++            .chain(
++                self.secondary
++                    .iter()
++                    .map(|(label, window)| (label.as_str(), &window.document)),
++            )
++            .find(|(_, document)| document.ready && document.generation == generation)
++    }
++}
++
+ fn scoped_script(document: &DashboardDocument, script: &str) -> String {
+     let origin = json!(document.url.origin().ascii_serialization());
+     let base = json!(document.url.path().trim_end_matches('/'));
+@@ -163,8 +280,11 @@ fn scoped_script(document: &DashboardDocument, script: &str) -> String {
+     )
+ }
+ 
+-fn initialization_script(document: &DashboardDocument) -> String {
++fn initialization_script(document: &DashboardDocument, device_settings: bool) -> String {
+     let token = json!(document.token);
++    let local_browser = document.local_browser;
++    let agent_browser = cfg!(target_os = "linux") && local_browser;
++    let agent_transport = include_str!("../../ui/local-browser-transport.js");
+     scoped_script(
+         document,
+         &format!(
+@@ -174,10 +294,50 @@ fn initialization_script(document: &DashboardDocument) -> String {
+   const ready = new Promise(resolve => {{ resolveReady = resolve; }});
+   window.addEventListener("openclaw:native-browser-ready", resolveReady, {{ once: true }});
+   const invoke = window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__);
++  function cursorPalette() {{
++    const canvas = document.createElement("canvas");
++    canvas.width = canvas.height = 1;
++    const context = canvas.getContext("2d", {{ willReadFrequently: true }});
++    if (!context) return undefined;
++    const swatch = document.createElement("span");
++    swatch.hidden = true;
++    document.documentElement.appendChild(swatch);
++    try {{
++      // Resolve CSS variables and color-mix through WebKit, including alpha.
++      const read = (color) => {{
++        swatch.style.color = color;
++        context.clearRect(0, 0, 1, 1);
++        context.fillStyle = getComputedStyle(swatch).color;
++        context.fillRect(0, 0, 1, 1);
++        return Array.from(context.getImageData(0, 0, 1, 1).data);
++      }};
++      return {{
++        accent: read("var(--accent, #ff5c5c)"),
++        glow: read("var(--accent-glow, rgba(255, 92, 92, 0.2))"),
++      }};
++    }} finally {{
++      swatch.remove();
++    }}
++  }}
++  let observeBrowser;
++  const shownTabs = new Map();
+   const handler = {{ postMessage: async message => {{
+     await ready;
+-    try {{ return await invoke("native_browser_request", {{ message, token }}); }}
++    if ({agent_browser} && message?.type === "agent-action" && message.action?.kind === "click") {{
++      try {{ message = {{ ...message, cursorPalette: cursorPalette() }}; }} catch {{}}
++    }}
++    let reply;
++    try {{ reply = await invoke("native_browser_request", {{ message, token }}); }}
+     catch (error) {{ return {{ ok: false, error: String(error) }}; }}
++    if ({agent_browser} && reply?.ok) {{
++      if (message.type === "present" && message.visible) shownTabs.set(message.scope, message);
++      else if (message.type === "present" || message.type === "release-scope") shownTabs.delete(message.scope);
++      else if (message.type === "close") for (const [scope, tab] of shownTabs) {{
++        if (tab.tabId === message.tabId) shownTabs.delete(scope);
++      }}
++    }}
++    try {{ observeBrowser?.(message, reply); }} catch {{}}
++    return reply;
+   }} }};
+   window.webkit ??= {{}};
+   window.webkit.messageHandlers ??= {{}};
+@@ -185,8 +345,27 @@ fn initialization_script(document: &DashboardDocument) -> String {
+   // retains it. Keep our JavaScript-only adapters alive for this document.
+   const handlers = window.webkit.messageHandlers;
+   Object.defineProperty(window, "__OPENCLAW_NATIVE_BROWSER_HANDLERS__", {{ value: handlers, configurable: true }});
+-  Object.defineProperty(handlers, "openclawBrowser", {{ value: handler, configurable: true }});
++  if ({local_browser}) {{
++    Object.defineProperty(handlers, "openclawBrowser", {{ value: handler, configurable: true }});
++  }}
++  if ({agent_browser}) {{
++    Object.defineProperty(window, "__OPENCLAW_ASK_PAGE__", {{ value: Object.freeze({{
++      version: 1,
++      request: message => ["inspect", "ask-adjust"].includes(message?.type)
++        ? handler.postMessage(message) : Promise.resolve({{ ok: false, error: "Unsupported annotation request." }}),
++      observe(listener) {{
++        observeBrowser = listener;
++        for (const request of shownTabs.values()) listener(request, {{ ok: true }});
++        return () => {{ if (observeBrowser === listener) observeBrowser = undefined; }};
++      }},
++    }}), configurable: true }});
++    Object.defineProperty(window, "__OPENCLAW_NATIVE_BROWSER_AGENT__", {{ value: {{ dispatch: handler.postMessage }}, configurable: true }});
++    const gatewayUrl = window.__OPENCLAW_NATIVE_CONTROL_AUTH__?.gatewayUrl;
++    if (gatewayUrl) ({agent_transport})(handler.postMessage, gatewayUrl);
++  }}
+   Object.defineProperty(handlers, "openclawLink", {{ value: handler, configurable: true }});
++  Object.defineProperty(window, "__OPENCLAW_NATIVE_BROWSER_TOKEN__", {{ value: token, configurable: true }});
++  if (!{device_settings}) return;
+   let deviceSettingsSnapshot;
+   const acceptDeviceSettings = snapshot => {{
+     if (deviceSettingsSnapshot && snapshot.revision <= deviceSettingsSnapshot.revision) return deviceSettingsSnapshot;
+@@ -220,57 +399,49 @@ fn initialization_script(document: &DashboardDocument) -> String {
+     openGateways: () => openSetupPanel("gateways"),
+     reviewPermissions: () => openSetupPanel("permissions"),
+   }}, configurable: true }});
+-  Object.defineProperty(window, "__OPENCLAW_NATIVE_BROWSER_TOKEN__", {{ value: token, configurable: true }});
+ "#
+         ),
+     )
+ }
+ 
+-pub fn dashboard_is_current(app: &AppHandle, webview: &Webview) -> bool {
+-    // Native URL reads may dispatch to the UI thread, whose callbacks also use
+-    // this state. Never hold the bridge mutex across a native dispatch.
+-    webview.label() == "main"
+-        && webview
+-            .url()
+-            .is_ok_and(|url| dashboard_source_matches(app, &url))
+-}
+-
+-fn dashboard_source_matches(app: &AppHandle, source: &Url) -> bool {
+-    current_document_matches(app, |document| matches_dashboard(source, &document.url))
++pub fn dashboard_is_current(app: &AppHandle, webview: &Webview, token: Option<&str>) -> bool {
++    let Ok(url) = webview.url() else {
++        return false;
++    };
++    let state = app.state::<NativeBrowserBridgeState>();
++    state.inner.lock().is_ok_and(|inner| {
++        inner.document_for(webview.label()).is_some_and(|document| {
++            document.ready
++                && token.is_none_or(|token| token == document.token)
++                && matches_dashboard(&url, &document.url)
++        })
++    })
+ }
+ 
+-// Native callbacks can already hold the runtime's webview registry borrow. Their
+-// authority check must use the document lifecycle without reentering URL dispatch.
+-// Page-load callbacks invalidate this generation before a new document is ready.
+ pub fn generation_is_current(app: &AppHandle, generation: u64) -> bool {
+-    current_document_matches(app, |document| document.generation == generation)
+-}
+-
+-fn current_document_matches(
+-    app: &AppHandle,
+-    matches: impl FnOnce(&DashboardDocument) -> bool,
+-) -> bool {
+     app.try_state::<NativeBrowserBridgeState>()
+         .is_some_and(|state| {
+-            state.inner.lock().is_ok_and(|inner| {
+-                inner
+-                    .document
+-                    .as_ref()
+-                    .is_some_and(|document| document.ready && matches(document))
+-            })
++            state
++                .inner
++                .lock()
++                .is_ok_and(|inner| inner.document_at_generation(generation).is_some())
+         })
+ }
+ 
+ pub fn request_is_current(app: &AppHandle, generation: u64) -> bool {
+-    let Some(webview) = app.get_webview("main") else {
++    let state = app.state::<NativeBrowserBridgeState>();
++    let Some((label, document)) = state.inner.lock().ok().and_then(|inner| {
++        inner
++            .document_at_generation(generation)
++            .map(|(label, document)| (label.to_owned(), document.clone()))
++    }) else {
+         return false;
+     };
+-    let Ok(url) = webview.url() else {
+-        return false;
+-    };
+-    current_document_matches(app, |document| {
+-        document.generation == generation && matches_dashboard(&url, &document.url)
+-    })
++    app.get_webview(&label)
++        .and_then(|view| view.url().ok())
++        .is_some_and(|url| {
++            matches_dashboard(&url, &document.url) && generation_is_current(app, generation)
++        })
+ }
+ 
+ pub(crate) enum Publication {
+@@ -282,10 +453,22 @@ pub fn publication_script(
+     app: &AppHandle,
+     serialized_state: &str,
+     publication: Publication,
++) -> Option<String> {
++    publication_for_window(app, "main", None, serialized_state, publication)
++}
++
++pub fn publication_for_window(
++    app: &AppHandle,
++    label: &str,
++    owner_token: Option<&str>,
++    serialized_state: &str,
++    publication: Publication,
+ ) -> Option<String> {
+     let state = app.try_state::<NativeBrowserBridgeState>()?;
+     let inner = state.inner.lock().ok()?;
+-    let document = inner.document.as_ref().filter(|document| document.ready)?;
++    let document = inner.document_for(label).filter(|document| {
++        document.ready && owner_token.is_none_or(|token| token == document.token)
++    })?;
+     let token = json!(document.token);
+     let script = match publication {
+         Publication::Browser => format!(
+@@ -326,7 +509,7 @@ pub fn page_load(webview: Webview, started: bool, document_token: Option<&str>)
+             return;
+         }
+         if started {
+-            state.generation = state.generation.wrapping_add(1);
++            state.generation = next_generation();
+             let generation = state.generation;
+             if let Some(document) = state.document.as_mut() {
+                 document.generation = generation;
+@@ -386,6 +569,65 @@ pub fn page_load(webview: Webview, started: bool, document_token: Option<&str>)
+     });
+ }
+ 
++pub fn secondary_page_load(webview: Webview, url: &Url, started: bool, token: &str) {
++    let app = webview.app_handle().clone();
++    let bridge = app.state::<NativeBrowserBridgeState>();
++    let label = webview.label().to_owned();
++    let (browser, generation) = {
++        let Ok(mut state) = bridge.inner.lock() else {
++            return;
++        };
++        let Some(window) = state.secondary.get_mut(&label) else {
++            return;
++        };
++        let document = &mut window.document;
++        if document.token != token {
++            return;
++        }
++        if started {
++            document.ready = false;
++            document.generation = next_generation();
++        } else if document.ready || !matches_dashboard(url, &document.url) {
++            return;
++        }
++        (window.browser.clone(), document.generation)
++    };
++    tauri::async_runtime::spawn(async move {
++        let bridge = app.state::<NativeBrowserBridgeState>();
++        let _lifecycle = bridge.lifecycle.lock().await;
++        if !bridge.inner.lock().is_ok_and(|state| {
++            state
++                .document_for(&label)
++                .is_some_and(|document| document.generation == generation && !document.ready)
++        }) {
++            return;
++        }
++        browser.release_all_scopes(&app).await;
++        if started {
++            return;
++        }
++        let script = {
++            let Ok(mut state) = bridge.inner.lock() else {
++                return;
++            };
++            let Some(window) = state.secondary.get_mut(&label) else {
++                return;
++            };
++            let document = &mut window.document;
++            if document.generation != generation {
++                return;
++            }
++            document.ready = true;
++            scoped_script(
++                document,
++                "window.dispatchEvent(new Event(\"openclaw:native-browser-ready\"));",
++            )
++        };
++        let _ = webview.eval(script);
++        browser.publish(&app).await;
++    });
++}
++
+ #[tauri::command]
+ pub async fn native_browser_request(
+     app: AppHandle,
+@@ -396,7 +638,7 @@ pub async fn native_browser_request(
+     token: String,
+ ) -> Result<Value, String> {
+     let document = bridge
+-        .authorize(&webview, &token)
++        .authorize_browser(&webview, &token)
+         .ok_or("The native browser is no longer available.")?;
+     let result = if message.get("type").and_then(Value::as_str) == Some("open-link") {
+         let url = message
+@@ -415,11 +657,20 @@ pub async fn native_browser_request(
+             .open_url(url.as_str(), None::<&str>)
+             .map(|_| json!({"ok": true}))
+             .map_err(|error| format!("Could not open the external link: {error}"))
++    } else if document.local_browser {
++        if webview.label() == "main" {
++            browser.handle(&app, message, document.generation).await
++        } else {
++            let browser = bridge
++                .secondary_browser(webview.label())
++                .ok_or("The local browser window has closed.")?;
++            browser.handle(&app, message, document.generation).await
++        }
+     } else {
+-        browser.handle(&app, message, document.generation).await
++        Err("The desktop is configured to use the Gateway browser.".into())
+     };
+     if !bridge
+-        .authorize(&webview, &token)
++        .authorize_browser(&webview, &token)
+         .is_some_and(|current| current.generation == document.generation)
+     {
+         return Err("The native browser document changed.".into());
+@@ -431,6 +682,85 @@ pub async fn native_browser_request(
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn browser_generations_resolve_to_their_own_dashboard_window() {
++        let mut state = BridgeState::default();
++        for label in ["gateway-first", "gateway-second"] {
++            let document = DashboardDocument {
++                url: Url::parse("https://gateway.example/").unwrap(),
++                token: label.into(),
++                generation: next_generation(),
++                ready: true,
++                local_browser: true,
++            };
++            let generation = document.generation;
++            state.secondary.insert(
++                label.into(),
++                SecondaryBrowser {
++                    document,
++                    browser: NativeBrowserState::for_window(label, label),
++                },
++            );
++            assert_eq!(
++                state
++                    .document_at_generation(generation)
++                    .map(|(label, _)| label),
++                Some(label)
++            );
++        }
++        let old = state
++            .secondary
++            .remove("gateway-first")
++            .unwrap()
++            .document
++            .generation;
++        assert!(state.document_at_generation(old).is_none());
++        assert!(state.document_for("gateway-second").unwrap().ready);
++        assert!(state.document_for("main").is_none());
++    }
++
++    #[test]
++    fn dashboard_modes_only_expose_their_browser_and_settings_handlers() {
++        let mut document = DashboardDocument {
++            url: Url::parse("https://gateway.example/openclaw/").unwrap(),
++            token: "fixture".into(),
++            generation: 1,
++            ready: false,
++            local_browser: true,
++        };
++        let local = initialization_script(&document, false);
++        document.local_browser = false;
++        let gateway = initialization_script(&document, true);
++        let runner = r#"
++const vm = require('node:vm');
++const assert = require('node:assert/strict');
++function check(script, address, expected, topFrame = true) {
++  const window = {
++    addEventListener() {},
++    __TAURI_INTERNALS__: { invoke() { throw new Error('not yet ready'); } },
++  };
++  window.top = topFrame ? window : {};
++  vm.runInNewContext(script, { window, location: new URL(address) });
++  assert.deepEqual(Object.getOwnPropertyNames(window.webkit?.messageHandlers ?? {}).sort(), expected);
++}
++const [local, gateway] = process.argv.slice(1);
++check(local, 'https://gateway.example/openclaw/chat', ['openclawBrowser', 'openclawLink']);
++check(gateway, 'https://gateway.example/openclaw/chat', ['openclawDeviceSettings', 'openclawLink']);
++check(local, 'https://gateway.example/elsewhere', []);
++check(local, 'https://other.example/openclaw/chat', []);
++check(local, 'https://gateway.example/openclaw/chat', [], false);
++"#;
++        let output = std::process::Command::new("node")
++            .args(["-e", runner, &local, &gateway])
++            .output()
++            .expect("Node.js is required to exercise the desktop browser bridge");
++        assert!(
++            output.status.success(),
++            "{}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++    }
++
+     #[test]
+     fn queued_document_action_rechecks_authority_before_entering_its_side_effect() {
+         use std::sync::atomic::{AtomicUsize, Ordering};
+@@ -446,6 +776,7 @@ mod tests {
+                 token: "original-document".into(),
+                 generation: 1,
+                 ready: true,
++                local_browser: true,
+             });
+         }
+         let captured_generation = bridge
+@@ -499,6 +830,7 @@ mod tests {
+             token: "fixture-bridge-token".into(),
+             generation: 1,
+             ready: false,
++            local_browser: true,
+         };
+         let runner = r#"
+ const vm = require('node:vm');
+@@ -594,7 +926,7 @@ const snapshot = (revision, state, enabled) => ({
+ })().catch(error => { console.error(error); process.exitCode = 1; });
+ "#;
+         let output = std::process::Command::new("node")
+-            .args(["-e", runner, &initialization_script(&document)])
++            .args(["-e", runner, &initialization_script(&document, true)])
+             .output()
+             .expect("Node.js is required to exercise the injected settings bridge");
+         assert!(
+@@ -611,6 +943,7 @@ const snapshot = (revision, state, enabled) => ({
+             token: "fixture-bridge-token".into(),
+             generation: 1,
+             ready: false,
++            local_browser: true,
+         };
+         let runner = r#"
+ const vm = require('node:vm');
+@@ -721,7 +1054,7 @@ async function checkNativeRegistryLifetime() {
+                 "--expose-gc",
+                 "-e",
+                 runner,
+-                &initialization_script(&document),
++                &initialization_script(&document, true),
+             ])
+             .output()
+             .expect("Node.js is required to exercise the injected browser bridge");
+diff --git a/apps/linux/src-tauri/src/native_browser_platform.rs b/apps/linux/src-tauri/src/native_browser_platform.rs
+index a29e1371b..f0aa4a8a3 100644
+--- a/apps/linux/src-tauri/src/native_browser_platform.rs
++++ b/apps/linux/src-tauri/src/native_browser_platform.rs
+@@ -115,8 +115,17 @@ async fn native<T: Send + 'static>(
+     .await
+ }
+ 
++pub struct NavigationState {
++    pub url: String,
++    pub title: String,
++    pub can_go_back: bool,
++    pub can_go_forward: bool,
++    pub loading: Option<bool>,
++    pub has_http_response: bool,
++}
++
+ /// Capture one native navigation state on the UI thread so overlapping events cannot mix pages.
+-pub async fn navigation_state(webview: &Webview) -> Result<(String, String, bool, bool), String> {
++pub async fn navigation_state(webview: &Webview) -> Result<NavigationState, String> {
+     native(webview, |platform| {
+         #[cfg(target_os = "windows")]
+         unsafe {
+@@ -133,38 +142,52 @@ pub async fn navigation_state(webview: &Webview) -> Result<(String, String, bool
+             let mut forward = BOOL::default();
+             browser.CanGoBack(&mut back)?;
+             browser.CanGoForward(&mut forward)?;
+-            Ok((url, title, back.as_bool(), forward.as_bool()))
++            Ok(NavigationState {
++                url,
++                title,
++                can_go_back: back.as_bool(),
++                can_go_forward: forward.as_bool(),
++                loading: None,
++                has_http_response: false,
++            })
+         }
+         #[cfg(target_os = "linux")]
+         {
+-            use webkit2gtk::WebViewExt;
++            use webkit2gtk::{URIResponseExt, WebResourceExt, WebViewExt};
+             let browser = platform.inner();
+-            Ok((
+-                browser.uri().map(|uri| uri.to_string()).unwrap_or_default(),
+-                browser
++            Ok(NavigationState {
++                url: browser.uri().map(|uri| uri.to_string()).unwrap_or_default(),
++                title: browser
+                     .title()
+                     .map(|title| title.to_string())
+                     .unwrap_or_default(),
+-                browser.can_go_back(),
+-                browser.can_go_forward(),
+-            ))
++                can_go_back: browser.can_go_back(),
++                can_go_forward: browser.can_go_forward(),
++                loading: Some(browser.is_loading()),
++                has_http_response: browser
++                    .main_resource()
++                    .and_then(|resource| resource.response())
++                    .is_some_and(|response| response.status_code() != 0),
++            })
+         }
+         #[cfg(target_os = "macos")]
+         unsafe {
+             let browser = &*platform.inner().cast::<objc2_web_kit::WKWebView>();
+-            Ok((
+-                browser
++            Ok(NavigationState {
++                url: browser
+                     .URL()
+                     .and_then(|url| url.absoluteString())
+                     .map(|url| url.to_string())
+                     .unwrap_or_default(),
+-                browser
++                title: browser
+                     .title()
+                     .map(|title| title.to_string())
+                     .unwrap_or_default(),
+-                browser.canGoBack(),
+-                browser.canGoForward(),
+-            ))
++                can_go_back: browser.canGoBack(),
++                can_go_forward: browser.canGoForward(),
++                loading: None,
++                has_http_response: false,
++            })
+         }
+     })
+     .await
+@@ -413,6 +436,390 @@ pub async fn inspect(webview: &Webview, x: f64, y: f64) -> Result<Value, String>
+     Ok(json!({"ok": true, "node": node}))
+ }
+ 
++#[cfg(target_os = "linux")]
++const AGENT_SCRIPT_WORLD: &str = "openclaw-desktop-input";
++
++#[cfg(target_os = "linux")]
++async fn evaluate_agent_page(webview: &Webview, script: String) -> Result<Value, String> {
++    evaluate_desktop_page(webview, script, true).await
++}
++
++#[cfg(target_os = "linux")]
++async fn evaluate_desktop_page(
++    webview: &Webview,
++    script: String,
++    require_visible: bool,
++) -> Result<Value, String> {
++    response(native_reply(webview, move |platform, reply| {
++        use gtk::prelude::*;
++        use javascriptcore::ValueExt;
++        use webkit2gtk::WebViewExt;
++
++        let browser = platform.inner();
++        if require_visible && (!browser.is_mapped() || browser.is_loading()) {
++            let _ = reply.send(Err("Wait for the visible page to finish loading.".into()));
++            return;
++        }
++        browser.evaluate_javascript(
++            &script,
++            Some(AGENT_SCRIPT_WORLD),
++            None,
++            None::<&gtk::gio::Cancellable>,
++            move |value| {
++                let result = value.map_err(|error| error.to_string()).and_then(|value| {
++                    let json = value.to_json(0).ok_or("Could not read the browser page.")?;
++                    serde_json::from_str(json.as_str()).map_err(|error| error.to_string())
++                });
++                let _ = reply.send(result);
++            },
++        );
++    })?)
++    .await
++}
++
++#[cfg(target_os = "linux")]
++#[derive(serde::Deserialize, serde::Serialize)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub struct AskTarget {
++    number: u32,
++    x: f64,
++    y: f64,
++    tag: String,
++    id: String,
++    name: String,
++    edits: AskEdits,
++}
++
++#[cfg(target_os = "linux")]
++#[derive(serde::Deserialize, serde::Serialize)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++struct AskEdits {
++    text: Option<String>,
++    color: Option<String>,
++    background: Option<String>,
++    font_size: Option<u16>,
++    padding: Option<u16>,
++    margin: Option<u16>,
++}
++
++#[cfg(target_os = "linux")]
++pub async fn ask_adjust(
++    webview: &Webview,
++    url: &str,
++    targets: &[AskTarget],
++    preview: bool,
++) -> Result<Value, String> {
++    use std::time::Duration;
++
++    if targets.is_empty()
++        || targets.len() > 6
++        || targets.iter().any(|target| {
++            let AskTarget {
++                x,
++                y,
++                tag,
++                id,
++                name,
++                edits,
++                ..
++            } = target;
++            !x.is_finite()
++                || !y.is_finite()
++                || *x < 0.0
++                || *y < 0.0
++                || tag.len() > 128
++                || id.len() > 1024
++                || name.len() > 512
++                || edits
++                    .text
++                    .as_ref()
++                    .is_some_and(|text| text.chars().count() > 500)
++                || [edits.color.as_ref(), edits.background.as_ref()]
++                    .into_iter()
++                    .flatten()
++                    .any(|color| {
++                        color.len() != 7
++                            || !color.starts_with('#')
++                            || !color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
++                    })
++                || edits
++                    .font_size
++                    .is_some_and(|size| !(6..=120).contains(&size))
++                || [edits.padding, edits.margin]
++                    .into_iter()
++                    .flatten()
++                    .any(|size| size > 128)
++        })
++    {
++        return Err("Choose valid text, colors, and sizes for the preview.".into());
++    }
++
++    let source = include_str!("../../ui/ask-page-adjust.js");
++    let token = uuid::Uuid::new_v4().to_string();
++    let apply = json!({ "token": token, "url": url, "targets": targets, "preview": preview });
++    let apply = evaluate_desktop_page(webview, format!("({source})({apply})"), false);
++    let result = async {
++        let mut reply = apply.await?;
++        if reply["ok"] != true {
++            return Err(reply["error"]
++                .as_str()
++                .unwrap_or("The preview is unavailable.")
++                .into());
++        }
++        if preview {
++            let png = snapshot_png(webview).await?;
++            reply["dataUrl"] = json!(format!("data:image/png;base64,{png}"));
++        }
++        Ok(reply)
++    };
++    let result = tokio::time::timeout(Duration::from_secs(3), result).await;
++    if preview {
++        let restore = evaluate_desktop_page(
++            webview,
++            format!("({source})({{restore:{}}})", json!(token)),
++            false,
++        );
++        if !matches!(
++            tokio::time::timeout(Duration::from_secs(1), restore).await,
++            Ok(Ok(_))
++        ) {
++            return Err("Could not finish the preview. Try again when the page responds.".into());
++        }
++    }
++    result.map_err(|_| "The preview timed out. Try again when the page responds.".to_owned())?
++}
++
++#[cfg(target_os = "linux")]
++pub async fn inspect_visible_page(webview: &Webview) -> Result<Value, String> {
++    let script = r#"(() => {
++        const bounded = (value, length) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, length);
++        const elements = [];
++        const pathFor = (element) => {
++            const path = [];
++            for (let node = element; node.parentElement; node = node.parentElement) {
++                path.push(Array.prototype.indexOf.call(node.parentElement.children, node));
++            }
++            return path.reverse();
++        };
++        const controls = document.querySelectorAll(
++            'a[href], button, input:not([type=hidden]), select, textarea, label, [contenteditable=true], [role=button], [role=link], [role=textbox]'
++        );
++        for (const element of controls) {
++            if (elements.length >= 80) break;
++            const rect = element.getBoundingClientRect();
++            const left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right);
++            const top = Math.max(0, rect.top), bottom = Math.min(innerHeight, rect.bottom);
++            if (right <= left || bottom <= top || getComputedStyle(element).visibility !== "visible") continue;
++            const x = (left + right) / 2, y = (top + bottom) / 2;
++            const hit = document.elementFromPoint(x, y);
++            if (hit !== element && !element.contains(hit)) continue;
++            elements.push({
++                tag: element.localName,
++                name: bounded(element.getAttribute("aria-label") ||
++                    Array.from(element.labels ?? [], label => label.innerText).join(" ") ||
++                    element.innerText || element.getAttribute("placeholder") ||
++                    element.getAttribute("title"), 160),
++                x, y, path: pathFor(element), markup: element.outerHTML.slice(0, 512),
++            });
++        }
++        return {
++            url: bounded(location.href, 2048),
++            documentUrl: location.href,
++            documentTimeOrigin: String(performance.timeOrigin),
++            title: bounded(document.title, 256),
++            text: bounded(document.body?.innerText, 3000),
++            elements,
++        };
++    })()"#;
++    evaluate_agent_page(webview, script.into()).await
++}
++
++#[cfg(target_os = "linux")]
++pub async fn click_visible_page(
++    webview: &Webview,
++    x: f64,
++    y: f64,
++    page: &Value,
++    palette: crate::native_browser_cursor::Palette,
++    admit: impl FnOnce() -> Result<(), String> + Send + 'static,
++) -> Result<(), String> {
++    if !x.is_finite() || !y.is_finite() {
++        return Err("Click needs a point from the current page inspection.".into());
++    }
++    let target = page["elements"]
++        .as_array()
++        .and_then(|elements| {
++            elements.iter().find(|element| {
++                element["x"]
++                    .as_f64()
++                    .is_some_and(|point| (point - x).abs() < 0.5)
++                    && element["y"]
++                        .as_f64()
++                        .is_some_and(|point| (point - y).abs() < 0.5)
++            })
++        })
++        .ok_or("Click needs a point from the current page inspection.")?;
++    let document_url = &page["documentUrl"];
++    let document_time = &page["documentTimeOrigin"];
++    let path = &target["path"];
++    let markup = &target["markup"];
++    let duration = native(webview, move |platform| {
++        use webkit2gtk::WebViewExt;
++        let browser = platform.inner();
++        let zoom = browser.zoom_level();
++        Ok(crate::native_browser_cursor::glide(
++            &browser,
++            (x * zoom, y * zoom),
++            palette,
++        ))
++    })
++    .await?;
++    if let Some(duration) = duration {
++        tokio::time::sleep(duration).await;
++    }
++    let current = evaluate_agent_page(
++        webview,
++        format!(
++            r#"(() => {{
++            if (location.href !== {document_url} || String(performance.timeOrigin) !== {document_time}) return false;
++            let target = document.documentElement;
++            for (const index of {path}) target = target?.children[index];
++            const hit = document.elementFromPoint({x}, {y});
++            return !!hit && target?.outerHTML.slice(0, 512) === {markup} && target.contains(hit);
++        }})()"#
++        ),
++    )
++    .await?;
++    if current != Value::Bool(true) {
++        return Err("The click target moved. Inspect the visible page again.".into());
++    }
++    native(webview, move |platform| {
++        use gtk::gdk::{self, EventType};
++        use gtk::glib::translate::{ToGlibPtr, ToGlibPtrMut};
++        use gtk::prelude::*;
++        use webkit2gtk::WebViewExt;
++
++        let browser = platform.inner();
++        let (x, y) = (x * browser.zoom_level(), y * browser.zoom_level());
++        if !browser.is_mapped()
++            || browser.is_loading()
++            || !x.is_finite()
++            || !y.is_finite()
++            || x < 0.0
++            || y < 0.0
++            || x >= f64::from(browser.allocated_width())
++            || y >= f64::from(browser.allocated_height())
++        {
++            return Err("The click is outside the visible browser tab.".into());
++        }
++        let window = browser
++            .window()
++            .ok_or("The browser surface is unavailable.")?;
++        let pointer = window
++            .display()
++            .default_seat()
++            .and_then(|seat| seat.pointer())
++            .ok_or("The browser pointer is unavailable.")?;
++        let (_, origin_x, origin_y) = window.origin();
++        admit()?;
++        browser.grab_focus();
++
++        // Send events straight to this widget. Never move the system pointer.
++        for kind in [
++            EventType::MotionNotify,
++            EventType::ButtonPress,
++            EventType::ButtonRelease,
++        ] {
++            let mut event = gdk::Event::new(kind);
++            event.set_device(Some(&pointer));
++            let event_ptr: *mut gdk::ffi::GdkEvent = event.to_glib_none_mut().0;
++            // gtk-rs 0.18 exposes getters only for these event fields. The union
++            // member is selected by the same EventType used to allocate it.
++            unsafe {
++                let window: *mut gdk::ffi::GdkWindow = window.to_glib_none().0;
++                gtk::glib::gobject_ffi::g_object_ref(window.cast());
++                if kind == EventType::MotionNotify {
++                    let motion = &mut (*event_ptr).motion;
++                    motion.window = window;
++                    motion.x = x;
++                    motion.y = y;
++                    motion.x_root = x + f64::from(origin_x);
++                    motion.y_root = y + f64::from(origin_y);
++                } else {
++                    let button = &mut (*event_ptr).button;
++                    button.window = window;
++                    button.x = x;
++                    button.y = y;
++                    button.x_root = x + f64::from(origin_x);
++                    button.y_root = y + f64::from(origin_y);
++                    button.button = 1;
++                    if kind == EventType::ButtonRelease {
++                        button.state = gdk::ffi::GDK_BUTTON1_MASK;
++                    }
++                }
++            }
++            browser.event(&event);
++        }
++        crate::native_browser_cursor::clicked(&browser, (x, y));
++        Ok(())
++    })
++    .await
++}
++
++#[cfg(target_os = "linux")]
++pub async fn type_in_visible_page(
++    webview: &Webview,
++    text: String,
++    page: &Value,
++    admit: impl FnOnce() -> Result<(), String> + Send + 'static,
++) -> Result<(), String> {
++    let text = serde_json::to_string(&text).map_err(|error| error.to_string())?;
++    let document_url = &page["documentUrl"];
++    let document_time = &page["documentTimeOrigin"];
++    let script = format!(
++        r#"(() => {{
++            if (location.href !== {document_url} || String(performance.timeOrigin) !== {document_time}) {{
++                throw new Error("The page changed. Inspect it before typing.");
++            }}
++            const active = document.activeElement;
++            const editable = !!active && (active.isContentEditable ||
++                ((active instanceof HTMLTextAreaElement ||
++                    (active instanceof HTMLInputElement &&
++                     /^(text|search|tel|url|email|password|number)$/.test(active.type))) &&
++                 !active.readOnly && !active.disabled));
++            if (!editable || !document.execCommand("insertText", false, {text})) {{
++                throw new Error("Click a text field in the browser before typing.");
++            }}
++            return true;
++        }})()"#
++    );
++    response(native_reply(webview, move |platform, reply| {
++        use gtk::prelude::*;
++        use webkit2gtk::WebViewExt;
++
++        let browser = platform.inner();
++        if !browser.is_mapped() || browser.is_loading() {
++            let _ = reply.send(Err("The page changed. Inspect it before typing.".into()));
++            return;
++        }
++        if let Err(error) = admit() {
++            let _ = reply.send(Err(error));
++            return;
++        }
++        // Check and insert in one WebKit operation, using a separate script world.
++        browser.evaluate_javascript(
++            &script,
++            Some(AGENT_SCRIPT_WORLD),
++            None,
++            None::<&gtk::gio::Cancellable>,
++            move |value| {
++                let _ = reply.send(value.map(|_| ()).map_err(|error| error.to_string()));
++            },
++        );
++    })?)
++    .await
++}
++
+ pub async fn snapshot(webview: &Webview) -> Result<Value, String> {
+     let viewport = evaluate(
+         webview,
+@@ -1844,6 +2251,8 @@ mod mac_download {
+ 
+ #[cfg(target_os = "linux")]
+ const BROWSER_OVERLAY_NAME: &str = "openclaw-dashboard-browser-overlay";
++#[cfg(target_os = "linux")]
++const BROWSER_BOUNDS: &str = "openclaw-native-browser-bounds";
+ 
+ /// Queue teardown before replacing the dashboard WebView. Native window children
+ /// outlive an individual WebView, so leaving this wrapper behind would give the
+@@ -1871,13 +2280,16 @@ pub fn detach_surface(webview: &Webview) -> Result<(), String> {
+             };
+             // Keep child WebViews owned by Tauri until the browser host retires them.
+             // Hidden children do not contribute another row to GtkBox allocation.
+-            for child in overlay.children() {
+-                if let Ok(fixed) = child.downcast::<gtk::Fixed>() {
+-                    for child in fixed.children() {
+-                        child.hide();
+-                        fixed.remove(&child);
+-                        vbox.pack_start(&child, true, true, 0);
+-                    }
++            let dashboard = primary.upcast_ref::<gtk::Widget>();
++            for child in overlay
++                .children()
++                .into_iter()
++                .filter(|child| child != dashboard)
++            {
++                child.hide();
++                overlay.remove(&child);
++                if child.widget_name().as_str() != crate::native_browser_cursor::CURSOR_WIDGET {
++                    vbox.pack_start(&child, true, true, 0);
+                 }
+             }
+             overlay.remove(&primary);
+@@ -1896,6 +2308,7 @@ pub async fn prepare_surface(webview: &Webview) -> Result<(), String> {
+     #[cfg(target_os = "linux")]
+     return native(webview, |platform| {
+         use gtk::prelude::*;
++        use gtk::OverlaySignals;
+         let primary = platform.inner();
+         let parent = primary
+             .parent()
+@@ -1908,15 +2321,17 @@ pub async fn prepare_surface(webview: &Webview) -> Result<(), String> {
+             .map_err(|_| "The browser layout container is unavailable.")?;
+         let overlay = gtk::Overlay::new();
+         overlay.set_widget_name(BROWSER_OVERLAY_NAME);
+-        let fixed = gtk::Fixed::new();
++        overlay.connect_get_child_position(|_, child| {
++            // Bounds are written below on the GTK thread under this private key.
++            unsafe {
++                child
++                    .data::<gtk::Allocation>(BROWSER_BOUNDS)
++                    .map(|bounds| bounds.as_ref().clone())
++            }
++        });
+         vbox.remove(&primary);
+         overlay.add(&primary);
+-        fixed.set_halign(gtk::Align::Fill);
+-        fixed.set_valign(gtk::Align::Fill);
+-        overlay.add_overlay(&fixed);
+-        overlay.set_overlay_pass_through(&fixed, true);
+         vbox.pack_start(&overlay, true, true, 0);
+-        fixed.show();
+         overlay.show();
+         Ok(())
+     })
+@@ -1936,17 +2351,36 @@ pub async fn set_bounds(
+     #[cfg(target_os = "linux")]
+     return native(webview, move |platform| {
+         use gtk::prelude::*;
+-        set_gtk_child_bounds(
+-            &platform.inner().upcast(),
+-            position,
+-            size,
+-            [
+-                "The browser has no layout container.",
+-                "The browser layout is unavailable.",
+-                "The browser surface is unavailable.",
+-                "The browser layout is unavailable.",
+-            ],
+-        )
++        let widget = platform.inner();
++        let parent = widget
++            .parent()
++            .ok_or("The browser has no layout container.")?;
++        let x = position.x.round() as i32;
++        let y = position.y.round() as i32;
++        let width = ((position.x + size.width).round() as i32 - x).max(1);
++        let height = ((position.y + size.height).round() as i32 - y).max(1);
++        // GTK uses the same rectangle for every allocation, including when it shows a
++        // hidden tab or applies a window resize on the next frame.
++        unsafe { widget.set_data(BROWSER_BOUNDS, gtk::Allocation::new(x, y, width, height)) };
++        let overlay = match parent.downcast::<gtk::Overlay>() {
++            Ok(overlay) => overlay,
++            Err(parent) => {
++                let vbox = parent
++                    .downcast::<gtk::Box>()
++                    .map_err(|_| "The browser layout is unavailable.")?;
++                let overlay = vbox
++                    .children()
++                    .into_iter()
++                    .filter_map(|child| child.downcast::<gtk::Overlay>().ok())
++                    .find(|overlay| overlay.widget_name().as_str() == BROWSER_OVERLAY_NAME)
++                    .ok_or("The browser surface is unavailable.")?;
++                vbox.remove(&widget);
++                overlay.add_overlay(&widget);
++                overlay
++            }
++        };
++        overlay.queue_resize();
++        Ok(())
+     })
+     .await;
+     #[cfg(not(target_os = "linux"))]
+diff --git a/apps/linux/src-tauri/src/window_chrome.rs b/apps/linux/src-tauri/src/window_chrome.rs
+index ccb0413d2..205b79643 100644
+--- a/apps/linux/src-tauri/src/window_chrome.rs
++++ b/apps/linux/src-tauri/src/window_chrome.rs
+@@ -181,13 +181,12 @@ pub async fn window_chrome_request(
+     authorize(&app, &webview)?;
+     let window = webview.window();
+     if matches!(action, WindowAction::State) {
+-        let (_, _, can_go_back, can_go_forward) =
+-            crate::native_browser_platform::navigation_state(&webview).await?;
++        let navigation = crate::native_browser_platform::navigation_state(&webview).await?;
+         authorize(&app, &webview).map_err(|_| "The window document changed.")?;
+         let mut current = state(&window)?;
+         current.history = Some(HistoryState {
+-            can_go_back,
+-            can_go_forward,
++            can_go_back: navigation.can_go_back,
++            can_go_forward: navigation.can_go_forward,
+         });
+         return Ok(current);
+     }
+diff --git a/apps/linux/tests/gateway_switch.py b/apps/linux/tests/gateway_switch.py
+index 70da16275..19ff8950d 100644
+--- a/apps/linux/tests/gateway_switch.py
++++ b/apps/linux/tests/gateway_switch.py
+@@ -33,7 +33,11 @@ window.dispatchEvent(new Event('openclaw:native-window-chrome-available'));
+ <main><h1>__NAME__</h1><p>Local fixture data. This dashboard exercises the real desktop
+ Gateway selection adapter and native windows.</p><p id="selection">Waiting for native Gateway selection…</p>
+ <div id="controls"></div><p id="marker">Independent dashboard state: 0</p>
+-<button id="advance">Advance dashboard state</button></main><script>
++<button id="advance">Advance dashboard state</button>
++<button id="local-probe">Open local browser probe</button>
++<button id="agent-probe">Run browser agent probe</button>
++<p id="agent-probe-result">Waiting for agent probe</p>
++<p id="local-tab-count">Waiting for local browser</p></main><script>
+ const instance = crypto.randomUUID();
+ // The Control UI keeps its device identity in origin storage. A saved Gateway
+ // dashboard must retain it across app restarts to stay paired.
+@@ -70,6 +74,93 @@ document.getElementById('advance').onclick = () => {
+   document.getElementById('marker').textContent = 'Independent dashboard state: ' + (++clicks);
+   void report();
+ };
++const showLocalTabs = () => {
++  const state = window.__OPENCLAW_NATIVE_BROWSER__;
++  if (state) document.getElementById('local-tab-count').textContent = 'Local browser tabs: ' + state.tabs.length;
++};
++window.addEventListener('openclaw:native-browser-state', showLocalTabs);
++showLocalTabs();
++document.getElementById('local-probe').onclick = async () => {
++  const browser = window.webkit.messageHandlers.openclawBrowser;
++  const tabId = crypto.randomUUID();
++  const opened = await browser.postMessage({
++    type: 'open', tabId, url: location.origin + '/local-browser-probe/', sessionKey: 'test-session',
++  });
++  if (!opened.ok) throw new Error(opened.error);
++  const result = await browser.postMessage({
++    type: 'present', scope: 'gateway-switch-probe', tabId: opened.tabId, visible: true,
++    rect: {x: 35, y: 415, width: 400, height: 180},
++  });
++  if (!result.ok) throw new Error(result.error);
++};
++document.getElementById('agent-probe').onclick = async () => {
++  const post = message => window.__OPENCLAW_NATIVE_BROWSER_AGENT__.dispatch(message);
++  const result = document.getElementById('agent-probe-result');
++  const sessionKey = 'test-session';
++  try {
++    const {tabId} = await post({type: 'agent-target', sessionKey});
++    if (!tabId) throw new Error('No agent tab');
++    const runId = crypto.randomUUID();
++    const bound = await post({type: 'agent-bind', runId, sessionKey, tabId});
++    if (!bound.ok) throw new Error(bound.error);
++    const act = (action, scope = sessionKey, deadline = Date.now() + 10_000) =>
++      post({type: 'agent-action', runId, sessionKey: scope, tabId, action, deadline});
++    if ((await act({kind:'inspect'}, 'wrong-session')).ok) throw new Error('Wrong session inspected the tab');
++    if ((await act({kind:'click', x:1, y:1}, sessionKey, Date.now() - 1)).ok) {
++      throw new Error('Expired action was accepted');
++    }
++    const inspected = await act({kind:'inspect'});
++    if (!inspected.ok) throw new Error(inspected.error);
++    const button = inspected.page.elements.find(element => element.name === 'Click the local browser probe');
++    const input = inspected.page.elements.find(element => element.name === 'Probe input');
++    if (!button || !input) throw new Error('Inspection missed an element');
++    for (const action of [{kind:'click', x:button.x, y:button.y},
++                          {kind:'click', x:input.x, y:input.y},
++                          {kind:'type', text:'Native adapter text'}]) {
++      const reply = await act(action);
++      if (!reply.ok) throw new Error(reply.error);
++    }
++    await post({type:'agent-cancel', runId});
++    if ((await act({kind:'inspect'})).ok) throw new Error('Closed turn inspected the tab');
++    const browser = window.webkit.messageHandlers.openclawBrowser;
++    const secondUrl = location.origin + '/local-browser-probe/?frame=1';
++    const secondId = crypto.randomUUID();
++    const observed = [];
++    const observe = ({detail}) => observed.push(detail.tabs.find(tab => tab.id === secondId)?.url);
++    window.addEventListener('openclaw:native-browser-state', observe);
++    async function sizeTab(id, width, height, frame = false) {
++      const shown = await browser.postMessage({
++        type: 'present', scope: 'gateway-switch-probe', tabId: id, visible: true,
++        rect: {x: 35, y: 415, width, height},
++      });
++      if (!shown.ok) throw new Error(shown.error);
++      const title = width + 'x' + height + (frame ? ' with frame' : '');
++      const getTab = () => window.__OPENCLAW_NATIVE_BROWSER__.tabs.find(tab => tab.id === id);
++      for (let attempt = 0; attempt < 40; attempt++) {
++        const tab = getTab();
++        if (tab?.title === title && !tab.loading) return;
++        await new Promise(resolve => setTimeout(resolve, 50));
++      }
++      throw new Error('Expected ' + title + ', got ' + getTab()?.title + ', loading: ' + getTab()?.loading);
++    }
++    try {
++      const second = await browser.postMessage({type: 'open', tabId: secondId, url: secondUrl, sessionKey});
++      if (!second.ok) throw new Error(second.error);
++      await sizeTab(secondId, 460, 220, true);
++      await sizeTab(tabId, 460, 220);
++      await sizeTab(tabId, 400, 180);
++      await sizeTab(secondId, 400, 180, true);
++      if (observed.some(url => url && url !== secondUrl)) throw new Error('Frame replaced the tab URL');
++    } finally {
++      window.removeEventListener('openclaw:native-browser-state', observe);
++      await browser.postMessage({type: 'close', tabId: secondId});
++    }
++    await sizeTab(tabId, 400, 180);
++    result.textContent = 'Browser agent probe completed';
++  } catch(error) {
++    result.textContent = 'Browser agent probe failed: ' + error.message;
++  }
++};
+ document.getElementById('header').onmousedown = () =>
+   window.webkit.messageHandlers.openclawWindowDrag?.postMessage({type:'window-drag'});
+ window.addEventListener('openclaw:native-gateways-changed', render);
+@@ -82,6 +173,40 @@ class SwitchHandler(FixtureHandler):
+         if self.headers.get("Upgrade"):
+             self.server.websocket_paths.append(self.path)
+             self.reply(501)
++        elif urlsplit(self.path).path == "/local-browser-probe/":
++            self.reply(200, b"""<!doctype html>
++                <h1>Local browser probe page</h1>
++                <button id="probe">Click the local browser probe</button>
++                <input aria-label="Probe input" id="probe-input">
++                <p id="result">No clicks yet</p>
++                <p id="typed"></p>
++                <script>
++                let clicks = 0;
++                let frameReady = false;
++                const reportViewport = () => {
++                  document.title = innerWidth + 'x' + innerHeight + (frameReady ? ' with frame' : '');
++                };
++                window.addEventListener('resize', reportViewport);
++                reportViewport();
++                if (location.search) {
++                  const frame = document.createElement('iframe');
++                  frame.hidden = true;
++                  frame.onload = () => { frameReady = true; reportViewport(); };
++                  frame.src = '/local-browser-frame/';
++                  document.body.append(frame);
++                }
++                document.getElementById('probe').addEventListener('click', event => {
++                  document.getElementById('result').textContent =
++                    (event.isTrusted ? 'Native clicks: ' : 'Untrusted clicks: ') + (++clicks);
++                });
++                document.getElementById('probe-input').addEventListener('input', event => {
++                  document.getElementById('typed').textContent =
++                    (event.isTrusted ? 'Native input: ' : 'Untrusted input: ') + event.target.value;
++                });
++                </script>
++                """, "text/html; charset=utf-8")
++        elif self.path == "/local-browser-frame/":
++            self.reply(200, b"<title>Embedded frame only</title>", "text/html; charset=utf-8")
+         elif self.path in ("/fixture/", "/secondary/"):
+             page = "primary" if self.path == "/fixture/" else "secondary"
+             self.server.loads[page] += 1
+@@ -420,10 +545,26 @@ class GatewaySwitchFixture(GatewayFixture):
+         self.chrome.until(lambda: len(self.windows(app)) == 2, "a separate Gateway window")
+         secondary = next(window for window in self.windows(app) if window != main)
+         self.chrome.command("wmctrl", "-ia", secondary)
++        wait("Local browser tabs: 0", predicate=in_active_window)
++        click("Open local browser probe")
++        wait("Local browser probe page", "heading", predicate=in_active_window)
++        click("Click the local browser probe")
++        wait("Native clicks: 1", predicate=in_active_window)
++        wait("Local browser tabs: 1", predicate=in_active_window)
++        click("Run browser agent probe")
++        probe = wait("Browser agent probe", prefix=True, predicate=in_active_window)
++        probe_result = Atspi.Text.get_text(probe.get_text_iface(), 0, -1)
++        if probe_result != "Browser agent probe completed":
++            raise RuntimeError(probe_result)
++        wait("Native clicks: 2", predicate=in_active_window)
++        wait("Native input: Native adapter text", predicate=in_active_window)
++        record("two native tabs share the current viewport size and keep their top-level URLs")
+         click("Advance dashboard state")
+         wait("Independent dashboard state: 1")
+-        previous_loads = dict(self.loads)
+         self.chrome.command("wmctrl", "-ia", main)
++        wait("Local browser tabs: 0", predicate=in_active_window)
++        record("local browser renders in the secondary Gateway window without sharing its tab")
++        previous_loads = dict(self.loads)
+         self.open_native_menu(app, "Studio Gateway")
+         time.sleep(0.4)
+         if len(self.windows(app)) != 2 or self.loads != previous_loads:
+diff --git a/apps/linux/tests/inline_browser.py b/apps/linux/tests/inline_browser.py
+index a9c85cf06..f8e7b10ea 100644
+--- a/apps/linux/tests/inline_browser.py
++++ b/apps/linux/tests/inline_browser.py
+@@ -100,7 +100,8 @@ aria-label="Dashboard pointer control">Dashboard pointer control</button>
+       const original = url('failed-initial');
+       const failed = await post({type:'open',tabId:tabId+'-failed',url:original,sessionKey});
+       await until(() => state().tabs.some(tab => tab.id === failed.tabId
+-        && tab.url === refusedUrl && !tab.loading), 'failed initial redirect completed');
++        && tab.url === refusedUrl && !tab.loading && tab.failed === true),
++        'the browser bridge publishes the failed initial redirect');
+       const failedRequests = (await (await fetch('/fixture/telemetry')).json()).loads['failed-initial'];
+       const recovery = await fetch('/fixture/recover-initial', {method:'POST',
+         headers:{'Content-Type':'application/json'},body:'{}'});
+@@ -114,6 +115,10 @@ aria-label="Dashboard pointer control">Dashboard pointer control</button>
+         && !tab.loading), 'recovered initial redirect rendered');
+       const alias = await post({type:'open',tabId:tabId+'-alias',url:original,sessionKey});
+       assert(alias.tabId === recovered.tabId, 'Only successful redirect retains initial alias');
++      await post({type:'navigate', tabId:failed.tabId, url:url('two')});
++      await until(() => state().tabs.some(tab => tab.id === failed.tabId
++        && tab.url === url('two') && tab.title === 'Synthetic browser two'
++        && !tab.loading && tab.failed === false), 'successful navigation clears failed-load state');
+       await post({type:'close',tabId:failed.tabId});
+       await post({type:'close',tabId:recovered.tabId});
+       await report('failed-initial-redirect-recovered');
+diff --git a/apps/linux/src-tauri/src/native_browser_cursor.rs b/apps/linux/src-tauri/src/native_browser_cursor.rs
+new file mode 100644
+index 000000000..dc95d1d09
+--- /dev/null
++++ b/apps/linux/src-tauri/src/native_browser_cursor.rs
+@@ -0,0 +1,258 @@
++use gtk::prelude::*;
++use serde::Deserialize;
++use std::cell::{Cell, RefCell};
++use std::rc::Rc;
++use std::time::{Duration, Instant};
++use webkit2gtk::WebView;
++
++const CLICK_TIME: Duration = Duration::from_millis(350);
++const VISIBLE_TIME: Duration = Duration::from_millis(1250);
++const FADE_TIME: Duration = Duration::from_millis(230);
++const CURSOR_STATE: &str = "openclaw-agent-cursor";
++pub(super) const CURSOR_WIDGET: &str = "openclaw-agent-cursor-layer";
++
++type Point = (f64, f64);
++
++#[derive(Clone, Copy, Deserialize)]
++pub(super) struct Palette {
++    accent: [u8; 4],
++    glow: [u8; 4],
++}
++
++impl Default for Palette {
++    fn default() -> Self {
++        Self {
++            accent: [255, 92, 92, 255],
++            glow: [255, 92, 92, 51],
++        }
++    }
++}
++
++struct Motion {
++    browser: gtk::glib::WeakRef<WebView>,
++    start: Point,
++    end: Point,
++    started: Instant,
++    duration: Duration,
++    palette: Palette,
++    last_click: Option<(Point, Instant, Palette)>,
++}
++
++impl Motion {
++    fn position(&self, now: Instant) -> Point {
++        let progress = (now.duration_since(self.started).as_secs_f64()
++            / self.duration.as_secs_f64())
++        .clamp(0.0, 1.0);
++        // The slope is zero at both ends so short moves don't snap into the click.
++        let eased = progress * progress * (3.0 - 2.0 * progress);
++        (
++            self.start.0 + (self.end.0 - self.start.0) * eased,
++            self.start.1 + (self.end.1 - self.start.1) * eased,
++        )
++    }
++
++    fn elapsed(&self, now: Instant) -> Duration {
++        let last_visible_at = match self.last_click {
++            Some((_, clicked, _)) => self.started.max(clicked),
++            None => self.started,
++        };
++        now.duration_since(last_visible_at)
++    }
++}
++
++#[derive(Clone)]
++struct Cursor {
++    canvas: gtk::DrawingArea,
++    motion: Rc<RefCell<Option<Motion>>>,
++    ticking: Rc<Cell<bool>>,
++}
++
++fn existing_cursor(overlay: &gtk::Overlay) -> Option<Cursor> {
++    // The overlay owns this data, and all access is on the GTK thread.
++    unsafe {
++        overlay
++            .data::<Cursor>(CURSOR_STATE)
++            .map(|cursor| cursor.as_ref().clone())
++    }
++}
++
++pub(super) fn glide(browser: &WebView, target: Point, palette: Palette) -> Option<Duration> {
++    let Some(overlay) = browser
++        .parent()
++        .and_then(|parent| parent.downcast::<gtk::Overlay>().ok())
++    else {
++        return None;
++    };
++    let width = f64::from(browser.allocated_width());
++    let height = f64::from(browser.allocated_height());
++    let (x, y) = target;
++    if !browser.is_mapped() || !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
++        return None;
++    }
++    let cursor = existing_cursor(&overlay).unwrap_or_else(|| {
++        let cursor = Cursor {
++            canvas: gtk::DrawingArea::new(),
++            motion: Rc::new(RefCell::new(None)),
++            ticking: Rc::new(Cell::new(false)),
++        };
++        cursor.canvas.set_widget_name(CURSOR_WIDGET);
++        // The overlay's child window is pass-through. The drawing area must
++        // also use that window so it can't intercept page or dashboard input.
++        cursor.canvas.set_has_window(false);
++        cursor.canvas.set_can_focus(false);
++        overlay.add_overlay(&cursor.canvas);
++        overlay.set_overlay_pass_through(&cursor.canvas, true);
++        let motion = Rc::clone(&cursor.motion);
++        cursor.canvas.connect_draw(move |canvas, cr| {
++            if let Some(motion) = motion.borrow().as_ref() {
++                paint(canvas, cr, motion);
++            }
++            gtk::glib::Propagation::Proceed
++        });
++        unsafe { overlay.set_data(CURSOR_STATE, cursor.clone()) };
++        cursor
++    });
++    overlay.reorder_overlay(&cursor.canvas, -1);
++    cursor.canvas.show();
++
++    let now = Instant::now();
++    let mut state = cursor.motion.borrow_mut();
++    let previous = state
++        .as_ref()
++        .filter(|motion| motion.browser.upgrade().as_ref() == Some(browser));
++    let (start, last_click) = match previous {
++        Some(previous) => (previous.position(now), previous.last_click),
++        None => {
++            let offset_x = if x >= 72.0 { -72.0 } else { 72.0 };
++            let offset_y = if y >= 42.0 { -42.0 } else { 42.0 };
++            (
++                (
++                    (x + offset_x).clamp(0.0, width),
++                    (y + offset_y).clamp(0.0, height),
++                ),
++                None,
++            )
++        }
++    };
++    let distance = (x - start.0).hypot(y - start.1);
++    let duration = Duration::from_secs_f64((0.11 + 0.009 * distance.sqrt()).min(0.34));
++    *state = Some(Motion {
++        browser: browser.downgrade(),
++        start,
++        end: target,
++        started: now,
++        duration,
++        palette,
++        last_click,
++    });
++    drop(state);
++
++    cursor.canvas.queue_draw();
++    if !cursor.ticking.replace(true) {
++        let motion = Rc::clone(&cursor.motion);
++        let ticking = Rc::clone(&cursor.ticking);
++        cursor.canvas.add_tick_callback(move |canvas, _clock| {
++            let now = Instant::now();
++            if let Some(motion) = motion.borrow().as_ref() {
++                let elapsed = motion.elapsed(now);
++                if elapsed < VISIBLE_TIME {
++                    if elapsed <= CLICK_TIME || elapsed >= VISIBLE_TIME - FADE_TIME {
++                        canvas.queue_draw();
++                    }
++                    return gtk::glib::ControlFlow::Continue;
++                }
++            }
++            canvas.hide();
++            ticking.set(false);
++            gtk::glib::ControlFlow::Break
++        });
++    }
++    Some(duration)
++}
++
++pub(super) fn clicked(browser: &WebView, point: Point) {
++    let Some(cursor) = browser
++        .parent()
++        .and_then(|parent| parent.downcast::<gtk::Overlay>().ok())
++        .and_then(|overlay| existing_cursor(&overlay))
++    else {
++        return;
++    };
++    let mut state = cursor.motion.borrow_mut();
++    if let Some(motion) = state
++        .as_mut()
++        .filter(|motion| motion.browser.upgrade().as_ref() == Some(browser))
++    {
++        motion.start = point;
++        motion.end = point;
++        motion.last_click = Some((point, Instant::now(), motion.palette));
++        cursor.canvas.queue_draw();
++    }
++}
++
++fn paint(canvas: &gtk::DrawingArea, cr: &gtk::cairo::Context, motion: &Motion) {
++    let now = Instant::now();
++    let elapsed = motion.elapsed(now);
++    let Some(browser) = motion.browser.upgrade().filter(|view| view.is_mapped()) else {
++        return;
++    };
++    if elapsed >= VISIBLE_TIME {
++        return;
++    }
++    let Some((origin_x, origin_y)) = browser.translate_coordinates(canvas, 0, 0) else {
++        return;
++    };
++    let (x, y) = motion.position(now);
++    let opacity = ((VISIBLE_TIME - elapsed).as_secs_f64() / FADE_TIME.as_secs_f64()).min(1.0);
++    let _ = cr.save();
++    cr.translate(f64::from(origin_x), f64::from(origin_y));
++    cr.rectangle(
++        0.0,
++        0.0,
++        f64::from(browser.allocated_width()),
++        f64::from(browser.allocated_height()),
++    );
++    cr.clip();
++
++    if let Some(((click_x, click_y), clicked, palette)) = motion.last_click {
++        let progress = now.duration_since(clicked).as_secs_f64() / CLICK_TIME.as_secs_f64();
++        if progress < 1.0 {
++            let [r, g, b, a] = palette.accent.map(|c| f64::from(c) / 255.0);
++            let expansion = 1.0 - (1.0 - progress).powi(2);
++            cr.arc(
++                click_x,
++                click_y,
++                6.0 + 20.0 * expansion,
++                0.0,
++                std::f64::consts::TAU,
++            );
++            cr.set_source_rgba(r, g, b, a * (1.0 - progress));
++            cr.set_line_width(2.5 - progress);
++            let _ = cr.stroke();
++        }
++    }
++
++    let [r, g, b, a] = motion.palette.glow.map(|c| f64::from(c) / 255.0);
++    let glow_x = x + 6.0;
++    let glow_y = y + 8.0;
++    let glow = gtk::cairo::RadialGradient::new(glow_x, glow_y, 2.0, glow_x, glow_y, 23.0);
++    glow.add_color_stop_rgba(0.0, r, g, b, a * opacity);
++    glow.add_color_stop_rgba(0.38, r, g, b, a * opacity * 0.8);
++    glow.add_color_stop_rgba(1.0, r, g, b, 0.0);
++    let _ = cr.set_source(&glow);
++    cr.arc(glow_x, glow_y, 23.0, 0.0, std::f64::consts::TAU);
++    let _ = cr.fill();
++
++    cr.move_to(x, y);
++    cr.line_to(x + 2.0, y + 19.0);
++    cr.line_to(x + 7.3, y + 13.1);
++    cr.line_to(x + 15.5, y + 10.8);
++    cr.close_path();
++    cr.set_line_join(gtk::cairo::LineJoin::Round);
++    cr.set_source_rgba(0.96, 0.97, 0.99, opacity);
++    cr.set_line_width(2.5);
++    let _ = cr.stroke_preserve();
++    cr.set_source_rgba(0.05, 0.06, 0.10, opacity);
++    let _ = cr.fill();
++    let _ = cr.restore();
++}
+diff --git a/apps/linux/ui/local-browser-transport.js b/apps/linux/ui/local-browser-transport.js
+new file mode 100644
+index 000000000..813b53e2e
+--- /dev/null
++++ b/apps/linux/ui/local-browser-transport.js
+@@ -0,0 +1,244 @@
++(dispatch, gatewayUrl) => {
++  if (!gatewayUrl || typeof WebSocket !== "function") return;
++
++  const endpoint = new URL(gatewayUrl).href;
++  const prefix = "robo-local-browser.";
++  const send = WebSocket.prototype.send;
++  const connections = new WeakMap();
++  const routeLifetime = 15 * 60_000;
++  const routeStorageKey = "openclaw:local-browser-chat-routes:" + endpoint;
++  let routes = new Map();
++  const selecting = new Map();
++  try {
++    const saved = JSON.parse(sessionStorage.getItem(routeStorageKey) ?? "[]");
++    routes = new Map(saved.filter(([, route]) => route.until > Date.now()));
++  } catch {}
++
++  function rememberRoute(key, tabId) {
++    const now = Date.now();
++    for (const [savedKey, route] of routes) {
++      if (route.until <= now) routes.delete(savedKey);
++    }
++    if (routes.size >= 1024) throw new Error("The desktop has too many recent chat sends.");
++    routes.set(key, { tabId, until: now + routeLifetime });
++    try {
++      sessionStorage.setItem(routeStorageKey, JSON.stringify(Array.from(routes)));
++    } catch {}
++    return routes.get(key);
++  }
++
++  async function chooseRoute(dispatchTarget, key) {
++    const saved = routes.get(key);
++    if (saved?.until > Date.now()) return saved;
++    let selection = selecting.get(key);
++    if (!selection) {
++      selection = Promise.resolve().then(dispatchTarget).then(target =>
++        rememberRoute(key, target?.ok && typeof target.tabId === "string" ? target.tabId : null));
++      selecting.set(key, selection);
++    }
++    try {
++      return await selection;
++    } finally {
++      selecting.delete(key);
++    }
++  }
++
++  function frame(data) {
++    if (typeof data !== "string") return null;
++    try {
++      return JSON.parse(data);
++    } catch {
++      return null;
++    }
++  }
++
++  function raw(socket, request) {
++    send.call(socket, JSON.stringify(request));
++  }
++
++  function failSend(socket, request, message) {
++    socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({
++      type: "res", id: request.id, ok: false, error: { code: "UNAVAILABLE", message },
++    }) }));
++  }
++
++  function rpc(socket, connection, method, params) {
++    const id = crypto.randomUUID();
++    return new Promise((resolve, reject) => {
++      const settle = (response, error) => {
++        clearTimeout(timer);
++        connection.pending.delete(id);
++        if (error || !response?.ok) {
++          reject(error ?? new Error(response?.error?.message ?? "Local browser request failed."));
++        } else {
++          resolve(response.payload);
++        }
++      };
++      const timer = setTimeout(() => settle(null, new Error("Local browser request timed out.")), 25_000);
++      connection.pending.set(id, settle);
++      try {
++        raw(socket, { type: "req", id, method: prefix + method, params });
++      } catch (error) {
++        settle(null, error);
++      }
++    });
++  }
++
++  function stop(socket, connection, runId) {
++    if (!connection.turns.delete(runId)) return;
++    void dispatch({ type: "agent-cancel", runId });
++    if (socket.readyState === WebSocket.OPEN) {
++      void rpc(socket, connection, "close", { runId }).catch(() => {});
++    }
++  }
++
++  function listen(socket, connection) {
++    socket.addEventListener("message", ({ data }) => {
++      const message = frame(data);
++      if (message?.type === "res") {
++        if (message.ok && message.payload?.type === "hello-ok") {
++          const methods = message.payload.features?.methods;
++          connection.available = Array.isArray(methods) &&
++            ["send", "poll", "claim", "reply", "close"].every(method => methods.includes(prefix + method));
++        }
++        connection.pending.get(message.id)?.(message);
++        const turn = connection.sends.get(message.id);
++        if (turn) {
++          connection.sends.delete(message.id);
++          const runId = message.payload?.runId;
++          if (message.ok && typeof runId === "string") {
++            if (turn.cancelled) {
++              if (!connection.turns.has(runId)) connection.turns.set(runId, turn);
++              stop(socket, connection, runId);
++              raw(socket, { type: "req", id: crypto.randomUUID(), method: "chat.abort",
++                params: { sessionKey: turn.sessionKey, runId } });
++            } else if (!connection.turns.has(runId)) {
++              connection.turns.set(runId, turn);
++              void bindAndPoll(socket, connection, runId, turn);
++            }
++          }
++        }
++      } else if (message?.type === "event" && message.event === "chat") {
++        const { runId, state } = message.payload ?? {};
++        if (state === "final" || state === "error" || state === "aborted") {
++          stop(socket, connection, runId);
++        }
++      }
++    });
++    socket.addEventListener("close", () => {
++      connection.available = false;
++      for (const runId of connection.turns.keys()) stop(socket, connection, runId);
++      connection.sends.clear();
++      for (const settle of connection.pending.values()) {
++        settle(null, new Error("The desktop Gateway connection closed."));
++      }
++    }, { once: true });
++  }
++
++  async function bindAndPoll(socket, connection, runId, turn) {
++    const bound = await dispatch({
++      type: "agent-bind", runId, sessionKey: turn.sessionKey, tabId: turn.tabId,
++    });
++    if (connection.turns.get(runId) !== turn) {
++      void dispatch({ type: "agent-cancel", runId });
++    } else if (bound?.ok) {
++      await poll(socket, connection, runId, turn);
++    } else {
++      stop(socket, connection, runId);
++    }
++  }
++
++  async function poll(socket, connection, runId, turn) {
++    try {
++      while (connection.turns.get(runId) === turn) {
++        const incoming = await rpc(socket, connection, "poll", { runId });
++        if (!incoming) continue;
++        if (connection.turns.get(runId) !== turn) return;
++        if (incoming.tabId !== turn.tabId) {
++          throw new Error("The browser request belongs to another tab.");
++        }
++        const claimStarted = performance.now();
++        const grant = await rpc(socket, connection, "claim", { runId, id: incoming.id });
++        if (connection.turns.get(runId) !== turn) return;
++        const now = Date.now();
++        const deadline = now + Math.floor(grant.leaseMs - (performance.now() - claimStarted));
++        const result = Number.isSafeInteger(deadline) && now < deadline
++          ? await dispatch({
++            type: "agent-action", runId, sessionKey: turn.sessionKey, tabId: turn.tabId,
++            action: incoming.action, deadline,
++          })
++          : { ok: false, error: "The local browser action expired." };
++        if (connection.turns.get(runId) !== turn) return;
++        await rpc(socket, connection, "reply", { runId, id: incoming.id, result });
++      }
++    } catch {
++      stop(socket, connection, runId);
++    }
++  }
++
++  async function sendChat(socket, connection, request, original) {
++    const chat = request.params;
++    const { sessionKey, idempotencyKey } = chat;
++    const retryKey = JSON.stringify([sessionKey, idempotencyKey]);
++    const turn = { sessionKey, idempotencyKey };
++    connection.sends.set(request.id, turn);
++    const route = await chooseRoute(
++      () => connection.available ? dispatch({ type: "agent-target", sessionKey }) : null,
++      retryKey,
++    );
++    if (socket.readyState !== WebSocket.OPEN) return;
++    if (turn.cancelled) {
++      connection.sends.delete(request.id);
++      failSend(socket, request, "The desktop chat send was cancelled.");
++      return;
++    }
++    if (!route.tabId || !connection.available) {
++      connection.sends.delete(request.id);
++      if (route.tabId) {
++        failSend(socket, request, "Reconnect to the local browser Gateway before retrying this send.");
++        return;
++      }
++      send.call(socket, original);
++      return;
++    }
++    turn.tabId = route.tabId;
++    raw(socket, { ...request, method: prefix + "send", params: { chat, tabId: route.tabId } });
++  }
++
++  WebSocket.prototype.send = function (data) {
++    if (this.url !== endpoint) return send.call(this, data);
++    const message = frame(data);
++    let connection = connections.get(this);
++    if (!connection && message?.type === "req" && message.method === "connect") {
++      connection = { available: false, pending: new Map(), sends: new Map(), turns: new Map() };
++      connections.set(this, connection);
++      listen(this, connection);
++    }
++    const params = message?.params;
++    if (connection && message?.type === "req" && message.method === "chat.abort") {
++      for (const [runId, turn] of connection.turns) {
++        if (params?.runId === runId || (!params?.runId && params?.sessionKey === turn.sessionKey)) {
++          stop(this, connection, runId);
++        }
++      }
++      for (const turn of connection.sends.values()) {
++        if (params?.runId === turn.idempotencyKey || (!params?.runId && params?.sessionKey === turn.sessionKey)) {
++          turn.cancelled = true;
++        }
++      }
++    }
++    if (
++      !connection || message?.type !== "req" || message.method !== "chat.send" ||
++      typeof message.id !== "string" || typeof params?.sessionKey !== "string" ||
++      typeof params.idempotencyKey !== "string" || typeof params.message !== "string" ||
++      params.intent !== undefined || params.toolBindings !== undefined ||
++      params.queueMode === "steer" || /^[!/]/.test(params.message.trimStart())
++    ) {
++      return send.call(this, data);
++    }
++    void sendChat(this, connection, message, data).catch(() => {
++      connection.sends.delete(message.id);
++      failSend(this, message, "The desktop could not send to the local browser Gateway.");
++    });
++  };
++}
+diff --git a/apps/linux/ui/ask-page-adjust.js b/apps/linux/ui/ask-page-adjust.js
+new file mode 100644
+index 000000000..0e88387f9
+--- /dev/null
++++ b/apps/linux/ui/ask-page-adjust.js
+@@ -0,0 +1,87 @@
++({ token, url, targets, preview, restore }) => {
++  // This function runs in the browser's isolated JavaScript world, using only
++  // local DOM operations. The dashboard receives data, never page code.
++  const pending = globalThis.openClawAskPreview;
++  if (restore) {
++    if (pending?.token === restore) pending.undo();
++    return { ok: true };
++  }
++  if (location.href !== url) return { ok: false, error: "The page changed. Pick the element again." };
++  pending?.undo();
++
++  const picks = [];
++  for (const target of targets) {
++    const node = document.elementFromPoint(target.x, target.y);
++    const label = node?.getAttribute("aria-label") || node?.getAttribute("alt") || node?.getAttribute("title");
++    const name = label || node?.textContent.replace(/\s+/g, " ").trim() || "";
++    if (!(node instanceof HTMLElement) || node.localName !== target.tag || node.id !== target.id ||
++        !name.startsWith(target.name)) {
++      return { ok: false, error: "The selected element changed. Pick it again." };
++    }
++    const textNodes = Array.from(node.childNodes).filter(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
++    // Leave controls' values and nested rich text alone. Plain text nodes can be
++    // restored without removing application-owned elements, listeners or focus.
++    const text = textNodes.length === 1 && !node.isContentEditable ? textNodes[0] : null;
++    picks.push({ target, node, text });
++  }
++
++  if (!preview) {
++    return { ok: true, defaults: picks.map(({ target, node, text }) => {
++      const css = getComputedStyle(node);
++      return { number: target.number, text: text?.data.trim().slice(0, 500) ?? null,
++        color: css.color, background: css.backgroundColor, fontSize: css.fontSize,
++        padding: css.padding, margin: css.margin };
++    }) };
++  }
++
++  const changes = [];
++  const undo = () => {
++    if (globalThis.openClawAskPreview?.token !== token) return;
++    delete globalThis.openClawAskPreview;
++    clearTimeout(timer);
++    for (const restoreChange of changes.reverse()) restoreChange();
++  };
++  // Restore after a lost WebKit reply or an interrupted desktop request, too.
++  const timer = setTimeout(undo, 3500);
++  globalThis.openClawAskPreview = { token, undo };
++  try {
++    for (const { target, node, text } of picks) {
++      const { edits } = target;
++      if (edits.text !== null) {
++        if (!text) {
++          undo();
++          return { ok: false, error: "This element supports style adjustments only." };
++        }
++        const original = text.data;
++        changes.push(() => { if (text.data === edits.text) text.data = original; });
++        text.data = edits.text;
++      }
++
++      const style = { color: edits.color, "background-color": edits.background,
++        "font-size": edits.fontSize === null ? null : `${edits.fontSize}px` };
++      for (const name of ["padding", "margin"]) {
++        if (edits[name] === null) continue;
++        for (const side of ["top", "right", "bottom", "left"]) style[`${name}-${side}`] = `${edits[name]}px`;
++      }
++      for (const [name, value] of Object.entries(style)) {
++        if (value === null) continue;
++        const original = node.style.getPropertyValue(name);
++        const priority = node.style.getPropertyPriority(name);
++        node.style.setProperty(name, value, "important");
++        const proposed = node.style.getPropertyValue(name);
++        changes.push(() => {
++          if (node.style.getPropertyValue(name) === proposed && node.style.getPropertyPriority(name) === "important") {
++            if (original) node.style.setProperty(name, original, priority);
++            else node.style.removeProperty(name);
++          }
++        });
++      }
++    }
++
++    return { ok: true, cssWidth: innerWidth, cssHeight: innerHeight,
++      rects: picks.map(({ target, node }) => ({ number: target.number, rect: node.getBoundingClientRect().toJSON() })) };
++  } catch (error) {
++    undo();
++    return { ok: false, error: "The browser could not render the proposed changes." };
++  }
++}

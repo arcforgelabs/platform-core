@@ -1,0 +1,116 @@
+diff --git a/apps/linux/src-tauri/src/window_chrome.rs b/apps/linux/src-tauri/src/window_chrome.rs
+index 205b796..db5109c 100644
+--- a/apps/linux/src-tauri/src/window_chrome.rs
++++ b/apps/linux/src-tauri/src/window_chrome.rs
+@@ -1,6 +1,8 @@
+ //! The companion owns its window controls; Gateway pages only operate their own window.
+ use serde::{Deserialize, Serialize};
+ use tauri::ipc::CapabilityBuilder;
++#[cfg(target_os = "linux")]
++use tauri::window::Color;
+ use tauri::{AppHandle, Manager, Url, Webview, Window};
+ 
+ #[derive(Deserialize)]
+@@ -12,6 +14,7 @@ pub enum WindowAction {
+     ToggleMaximize,
+     Close,
+     State,
++    SetBackground,
+ }
+ 
+ #[derive(Serialize)]
+@@ -33,7 +36,15 @@ struct HistoryState {
+ 
+ pub fn install(window: &Window) -> tauri::Result<()> {
+     #[cfg(target_os = "linux")]
+-    return crate::window_chrome_linux::install(window);
++    {
++        // GTK or WebKit can expose the backing surface before the page draws.
++        let background = Some(Color(14, 16, 21, 255));
++        let _ = window.set_background_color(background);
++        if let Some(webview) = window.app_handle().get_webview(window.label()) {
++            let _ = webview.set_background_color(background);
++        }
++        return crate::window_chrome_linux::install(window);
++    }
+     #[cfg(target_os = "macos")]
+     return crate::window_chrome_macos::set_unified(window, false);
+     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+@@ -177,6 +188,7 @@ pub async fn window_chrome_request(
+     app: AppHandle,
+     webview: Webview,
+     action: WindowAction,
++    rgb: Option<[u8; 3]>,
+ ) -> Result<WindowState, String> {
+     authorize(&app, &webview)?;
+     let window = webview.window();
+@@ -215,6 +227,22 @@ pub async fn window_chrome_request(
+             window.close().map_err(|error| error.to_string())?;
+             return Ok(current);
+         }
++        WindowAction::SetBackground => {
++            let [r, g, b] = rgb.ok_or("A window background color is required.")?;
++            #[cfg(target_os = "linux")]
++            {
++                let background = Some(Color(r, g, b, 255));
++                window
++                    .set_background_color(background)
++                    .map_err(|error| error.to_string())?;
++                webview.set_background_color(background)
++            }
++            #[cfg(not(target_os = "linux"))]
++            {
++                let _ = (r, g, b);
++                Ok(())
++            }
++        }
+         WindowAction::State => Ok(()),
+     }
+     .map_err(|error| error.to_string())?;
+diff --git a/apps/linux/ui/window-chrome.js b/apps/linux/ui/window-chrome.js
+index 352a88d..f9e4029 100644
+--- a/apps/linux/ui/window-chrome.js
++++ b/apps/linux/ui/window-chrome.js
+@@ -16,6 +16,34 @@
+   let stateRequest = 0;
+   let modalOpen = Boolean(document.openClawModalLayers?.size);
+   let chromeUpdate = Promise.resolve();
++  const observeBackground = (root) => {
++    const canvas = document.createElement("canvas");
++    canvas.width = canvas.height = 1;
++    const context = canvas.getContext("2d", { willReadFrequently: true });
++    if (!context) return;
++    let previous;
++    const update = () => {
++      const style = getComputedStyle(root);
++      const fill = style.getPropertyValue("--bg").trim() || style.backgroundColor;
++      if (fill === previous || !CSS.supports("color", fill)) return;
++      context.clearRect(0, 0, 1, 1);
++      context.fillStyle = fill;
++      context.fillRect(0, 0, 1, 1);
++      const [r, g, b, alpha] = context.getImageData(0, 0, 1, 1).data;
++      if (alpha !== 255) return;
++      previous = fill;
++      void invoke("window_chrome_request", { action: "set-background", rgb: [r, g, b] }).catch(() => {
++        if (previous === fill) previous = undefined;
++      });
++    };
++    new MutationObserver(update).observe(root, {
++      attributes: true,
++      attributeFilter: ["data-theme", "data-theme-mode", "style"],
++    });
++    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
++    window.addEventListener("load", update, { once: true });
++    update();
++  };
+   const applyState = (state) => {
+     if (!enabled || !document.documentElement) return;
+     document.documentElement.classList.toggle("openclaw-window-fullscreen", state.fullscreen);
+@@ -165,6 +193,7 @@
+     errorNotice.setAttribute("role", "alert");
+     errorNotice.hidden = true;
+     document.body.append(errorNotice);
++    if (config.platform === "linux") observeBackground(root);
+     void syncChrome().then(() => request("state"));
+   };
+   if (dashboard) {

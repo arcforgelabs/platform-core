@@ -1,0 +1,52 @@
+name: OpenClaw Linux Desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/openclaw-linux-desktop.yml
+      - components/openclaw-linux-desktop/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openclaw-linux-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [linux-native]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - name: Install upstream Linux build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core build-essential dbus-x11 ffmpeg file gir1.2-atspi-2.0 gnome-keyring \
+            gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-good gstreamer1.0-tools imagemagick \
+            libatk-adaptor libayatana-appindicator3-dev libegl1 libgles2 librsvg2-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libxdo-dev mesa-utils openbox patchelf pciutils procps psmisc \
+            python3-gi unzip wget wmctrl x11-utils xauth xdg-utils xdotool xvfb
+          rustup toolchain install 1.97.1 --profile minimal
+          rustup default 1.97.1
+      - name: Build and exercise the Linux installer
+        run: bash components/openclaw-linux-desktop/build.sh "$RUNNER_TEMP/arcforge-linux-desktop" "${{ matrix.track }}"
+      - name: Verify the package and source receipt
+        working-directory: ${{ runner.temp }}/arcforge-linux-desktop
+        run: |
+          sha256sum --check SHA256SUMS
+          jq -e --arg commit "$GITHUB_SHA" --arg digest "$(cut -d ' ' -f1 SHA256SUMS)" \
+            '.platformCommit == $commit and .sha256 == $digest and .track == "linux-native"' build.json

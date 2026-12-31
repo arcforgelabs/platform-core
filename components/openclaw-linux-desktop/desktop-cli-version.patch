@@ -1,0 +1,30 @@
+diff --git a/apps/linux/src-tauri/src/installer.rs b/apps/linux/src-tauri/src/installer.rs
+--- a/apps/linux/src-tauri/src/installer.rs
++++ b/apps/linux/src-tauri/src/installer.rs
+@@ -108,9 +108,16 @@ fn configure_installer_environment(command: &mut Command) -> Result<(), String> {
+     Ok(())
+ }
+ 
++// The desktop package has its own revision, while the bundled CLI uses the
++// official OpenClaw version.
++fn expected_cli_version(app: &AppHandle) -> String {
++    option_env!("ARCFORGE_DESKTOP_RUNTIME_VERSION")
++        .map_or_else(|| app.package_info().version.to_string(), str::to_owned)
++}
++
+ pub fn install(app: &AppHandle, channel: InstallChannel, fresh: bool) -> Result<(), String> {
+     let prefix = openclaw_home().map_err(|error| error.to_string())?;
+-    let app_version = app.package_info().version.to_string();
++    let app_version = expected_cli_version(app);
+     let version = if fresh
+         && matches!(channel, InstallChannel::Stable)
+         && crate::is_release_version(&app_version)
+@@ -130,7 +137,7 @@ pub(crate) fn browser_runtime(
+     is_current: &dyn Fn() -> bool,
+     spawn: &SpawnCommand<'_>,
+ ) -> Result<OpenClawCli, String> {
+-    let version = app.package_info().version.to_string();
++    let version = expected_cli_version(app);
+     let release_build = crate::is_release_version(&version);
+     if let Ok(cli) = OpenClawCli::discover() {
+         if !release_build || cli.matches_version(&version) {

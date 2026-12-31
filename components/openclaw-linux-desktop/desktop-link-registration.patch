@@ -1,0 +1,18 @@
+diff --git a/apps/linux/src-tauri/src/main.rs b/apps/linux/src-tauri/src/main.rs
+--- a/apps/linux/src-tauri/src/main.rs
++++ b/apps/linux/src-tauri/src/main.rs
+@@ -3572,8 +3572,12 @@ fn main() {
+             handle_deep_links(app.handle(), urls);
+         }
+         #[cfg(any(target_os = "linux", all(debug_assertions, target_os = "windows")))]
+-        if let Err(error) = app.deep_link().register_all() {
+-            eprintln!("Deep-link registration unavailable: {error}");
++        if option_env!("ARCFORGE_DESKTOP_DEB").is_none() {
++            // Still accept dashboard links passed to this executable, while
++            // leaving the user's existing system URL handler alone.
++            if let Err(error) = app.deep_link().register_all() {
++                eprintln!("Deep-link registration unavailable: {error}");
++            }
+         }
+ 
+         app.manage(discovery::GatewayDiscovery::default());

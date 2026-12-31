@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Arc Forge OpenClaw Desktop
+Comment=OpenClaw Linux companion
+Exec=openclaw-arcforge-desktop
+Icon=openclaw-arcforge-desktop
+StartupWMClass=openclaw-arcforge-desktop
+Terminal=false
+Type=Application
+Categories=Utility;

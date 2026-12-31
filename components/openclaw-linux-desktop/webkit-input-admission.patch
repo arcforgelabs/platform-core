@@ -1,0 +1,14 @@
+diff --git a/apps/linux/src-tauri/src/native_browser.rs b/apps/linux/src-tauri/src/native_browser.rs
+--- a/apps/linux/src-tauri/src/native_browser.rs
++++ b/apps/linux/src-tauri/src/native_browser.rs
+@@ -881,6 +881,10 @@
+                 };
+                 let admitted_run = run_id.clone();
++                let admitted_app = app.clone();
+                 let admit = move || -> Result<(), String> {
++                    if !crate::native_browser_bridge::generation_is_current(&admitted_app, generation) {
++                        return Err("The native browser document changed.".into());
++                    }
+                     let turns = turns.lock().map_err(|_| "The local browser turn ended.")?;
+                     let target = turns
+                         .get(&admitted_run)

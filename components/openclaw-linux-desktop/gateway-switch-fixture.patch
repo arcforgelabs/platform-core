@@ -1,0 +1,26 @@
+diff --git a/apps/linux/tests/first_run.py b/apps/linux/tests/first_run.py
+--- a/apps/linux/tests/first_run.py
++++ b/apps/linux/tests/first_run.py
+@@ -422,7 +422,7 @@
+         # Allowlisting drops CLI/config overrides, credentials and existing desktop state.
+         env = {
+             key: os.environ[key]
+-            for key in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY")
++            for key in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "OPENCLAW_TEST_APP_ID")
+             if key in os.environ
+         }
+         env.update(
+diff --git a/apps/linux/tests/gateway_switch.py b/apps/linux/tests/gateway_switch.py
+--- a/apps/linux/tests/gateway_switch.py
++++ b/apps/linux/tests/gateway_switch.py
+@@ -608,7 +608,9 @@
+         if "/secondary/" in self.websocket_paths:
+             raise RuntimeError("Window selection retargeted the Primary Gateway RPC client")
+         record("Primary RPC client never connects to a secondary Gateway", {"paths": sorted(set(self.websocket_paths))})
+-        storage = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "ai.openclaw.linux/gateway-profiles"
++        app_id = os.environ.get("OPENCLAW_TEST_APP_ID", "ai.openclaw.linux")
++        data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
++        storage = data_home / app_id / "gateway-profiles"
+ 
+         def stored():
+             return {path for scope in storage.iterdir() for path in scope.iterdir()} if storage.is_dir() else set()
