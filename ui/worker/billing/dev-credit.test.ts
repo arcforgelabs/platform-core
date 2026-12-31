@@ -318,5 +318,7 @@ it.each([false, true])(
       vi.restoreAllMocks()
       await mf.dispose()
     }
-  }
+  },
+  // Each case starts its own database and exercises the complete order flow.
+  30_000
 )
