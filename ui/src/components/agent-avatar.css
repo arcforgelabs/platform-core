@@ -1,0 +1,14 @@
+:root {
+  --avatar-shadow: 0 2px 3px rgb(0 0 0 / 24%);
+}
+:root[data-theme-mode='dark'] {
+  --avatar-shadow: 0 0 1px rgb(255 255 255 / 20%);
+}
+
+/* Follow the transparent illustration or the circular photo crop. */
+.avatar-illustration {
+  filter: drop-shadow(var(--avatar-shadow));
+}
+.avatar-photo {
+  box-shadow: var(--avatar-shadow);
+}

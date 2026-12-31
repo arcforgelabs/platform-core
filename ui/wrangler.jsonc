@@ -1,0 +1,21 @@
+// Local development and dry-run builds only.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "arcforge-console",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  // postgres.js (worker/pg/hyperdrive.ts) imports node:buffer and node:stream.
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "kv_namespaces": [{ "binding": "CLAWS", "id": "00000000000000000000000000000000" }],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "ACCOUNTS_URL": ""
+  }
+}

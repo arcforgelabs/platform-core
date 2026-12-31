@@ -1,0 +1,67 @@
+/* Arc Forge accent: "Electric" #ff5530, chosen on 24 November 2026
+   on the accent design page, on the Knot theme. It replaces the softer
+   #eb724e (openclaw.ai buttons) from 17 November. The upstream theme files in
+   public/themes stay as copied; this file wins by a higher selector weight.
+
+   Status colours are made in OKLCH from the accent. Amber moves toward
+   yellow and red sits at hue 20 ("true red", 14 degrees from Electric), so
+   neither looks like the orange accent; each passes 4.5:1 as text on its own
+   12% tint. One red family serves chips, alerts and solid danger buttons
+   (no pink beside red); the solid fill is a deeper step of the same
+   hue with white text. */
+:root:root[data-theme='openknot'] {
+  --accent: #ff5530;
+  --ring: var(--accent);
+  --accent-hover: #ff6f4f;
+  --accent-muted: var(--accent);
+  --accent-subtle: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 24%, transparent);
+  --primary: var(--accent);
+  --primary-hover: #ff6f4f;
+  /* Dark text on the orange (6.0:1): white on it is too faint. */
+  --primary-foreground: #160d09;
+  --accent-foreground: #160d09;
+  --focus: color-mix(in srgb, var(--accent) 20%, transparent);
+  --link: #ff6949;
+  --link-on-tint: #ff8466;
+
+  --ok: #47cf79;
+  --ok-subtle: color-mix(in srgb, var(--ok) 12%, transparent);
+  --warn: #f3ba25;
+  --warn-subtle: color-mix(in srgb, var(--warn) 12%, transparent);
+  --danger: #fb5663;
+  --danger-muted: color-mix(in srgb, var(--danger) 75%, transparent);
+  --danger-subtle: color-mix(in srgb, var(--danger) 12%, transparent);
+  --destructive: #d31e3d;
+  --destructive-hover: #bd1b37;
+  --destructive-foreground: #ffffff;
+}
+
+/* Light mode: a deeper step of the same hue, so white text on it (5.0:1) and
+   the orange on the light canvas both stay readable. */
+:root:root[data-theme='openknot-light'] {
+  --accent: #c84123;
+  --ring: var(--accent);
+  --accent-hover: #b0391f;
+  --accent-muted: var(--accent);
+  --accent-subtle: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
+  --primary: var(--accent);
+  --primary-hover: #b0391f;
+  --primary-foreground: #ffffff;
+  --accent-foreground: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 20%, transparent);
+  --link: #b0391f;
+  --link-on-tint: #9a321b;
+
+  --ok: #05773b;
+  --ok-subtle: color-mix(in srgb, var(--ok) 8%, transparent);
+  --warn: #915c08;
+  --warn-subtle: color-mix(in srgb, var(--warn) 8%, transparent);
+  --danger: #ba022f;
+  --danger-muted: color-mix(in srgb, var(--danger) 75%, transparent);
+  --danger-subtle: color-mix(in srgb, var(--danger) 8%, transparent);
+  --destructive: #ba022f;
+  --destructive-hover: #a3022a;
+  --destructive-foreground: #ffffff;
+}

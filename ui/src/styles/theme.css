@@ -1,0 +1,78 @@
+/* The OpenClaw Control UI theme engine. openclaw/base.css holds the upstream
+   tokens and families; public/themes holds each family's palette; the
+   Settings > Appearance page and src/lib/theme.ts pick one. Arc Forge is the
+   Knot family, in dark by default.
+
+   Both Console and Accounts import this file. Arc Forge colour overrides
+   belong in arcforge-accent.css, not in page styles. */
+@import './openclaw/base.css';
+@import './openclaw/theme-cards.css';
+@import './arcforge-accent.css';
+
+:root {
+  --background: var(--bg-content);
+  --foreground: var(--text);
+  /* card, card-foreground, popover, popover-foreground, primary,
+     primary-foreground, secondary, secondary-foreground, destructive,
+     border, input and ring keep their upstream names and values. */
+  --sidebar: var(--bg);
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface-selected);
+  --sidebar-accent-foreground: var(--text-strong);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+/* Upstream names the text tones --muted and the hover fill --bg-hover; shadcn
+   calls them muted-foreground and accent. The Tailwind names follow shadcn. */
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-mono: var(--mono);
+
+  --color-background: var(--bg-content);
+  --color-foreground: var(--text);
+  --color-strong: var(--text-strong);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--bg-muted);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--bg-hover);
+  --color-accent-foreground: var(--text-strong);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-chart-1: var(--accent);
+  --color-chart-2: var(--accent-2);
+  --color-chart-3: var(--text-strong);
+  --color-chart-4: var(--warn);
+  --color-chart-5: var(--ok);
+  --color-sidebar: var(--bg);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--surface-selected);
+  --color-sidebar-accent-foreground: var(--text-strong);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+}
+
+/* Corners follow the upstream --radius-* chain, so a family such as CRT can
+   square them. "reference" keeps Tailwind from redefining these names. */
+@theme inline reference {
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: calc(var(--radius-xl) + 4px);
+}

@@ -1,0 +1,124 @@
+.home-agent {
+  overflow: hidden;
+  > :first-child {
+    background-color: color-mix(in srgb, var(--portrait-shell) 5%, var(--card));
+    transition: background-color 250ms;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: -2;
+      background: radial-gradient(
+        circle 185px at calc(100% - 82px) 82px,
+        color-mix(in srgb, var(--portrait-shell) 12%, transparent),
+        transparent
+      );
+      transition: opacity 250ms;
+    }
+    &:is(:hover, :has(:focus-visible)) {
+      background-color: color-mix(
+        in srgb,
+        var(--portrait-shell) 3%,
+        var(--card)
+      );
+      &::before {
+        opacity: 0.5;
+      }
+    }
+  }
+  > :last-child {
+    margin-inline: -20px;
+    padding-block: 0;
+    border-color: color-mix(in srgb, var(--foreground) 14%, var(--card));
+    > a {
+      padding: 20px;
+      border-radius: 0;
+      transition: background-color 160ms;
+      &:is(:hover, :focus-visible) {
+        background-color: color-mix(in srgb, var(--foreground) 7%, var(--card));
+        > span:first-child,
+        > svg {
+          color: var(--foreground);
+        }
+      }
+      &:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: -3px;
+      }
+    }
+  }
+}
+.home-agent .home-agent-open {
+  --portrait-shell: var(--foreground);
+  --portrait-fill: color-mix(in srgb, var(--foreground) 12%, var(--card));
+  background-color: var(--card);
+}
+.home-agent-open span {
+  overflow: hidden;
+  white-space: nowrap;
+  margin-inline: 6px 4px;
+  max-width: 8rem;
+  transition:
+    max-width 200ms,
+    margin 200ms,
+    opacity 160ms;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .home-agent
+    > :first-child:not(:hover, :has(:focus-visible))
+    .home-agent-open
+    span {
+    margin-inline: 0;
+    max-width: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-agent-open span {
+    transition: none;
+  }
+}
+
+.home-tiles .gallery-tracking {
+  display: grid;
+  gap: 0.875rem;
+  --gallery-dot: 1.5px;
+  --gallery-pitch: 11px;
+  --gallery-radius: 101px;
+  --gallery-edge: 80;
+  --gallery-warp: 5;
+  --gallery-trail: 142;
+  --gallery-settle: 520;
+  --follow-rate: 3.6;
+}
+.home-surface {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+.home-surface > .gallery-light {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: clip;
+  z-index: -1;
+  pointer-events: none;
+}
+.home-surface .gallery-dots {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background-color: var(--muted-foreground);
+  opacity: 0.61;
+  mask-image: var(--dot-mask, linear-gradient(transparent, transparent));
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.home-agent > :first-child .gallery-dots {
+  background-color: var(--portrait-shell);
+}
+.home-tiles .group\/tile {
+  overflow: hidden;
+}

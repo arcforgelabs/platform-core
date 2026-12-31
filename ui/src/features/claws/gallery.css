@@ -1,0 +1,1827 @@
+.portraits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 14px;
+}
+.grouped-gallery {
+  display: grid;
+  gap: 30px;
+}
+.grouped-gallery h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 550;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.grouped-gallery h2 span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.grouped-gallery h2 svg {
+  color: var(--muted-foreground);
+}
+.grouped-gallery [data-group='online'] h2 svg {
+  color: var(--ok);
+}
+.grouped-gallery [data-group='offline'] h2 svg {
+  color: var(--destructive);
+}
+.portraits [data-slot='card'] {
+  --portrait-shell: var(--artwork-shell, var(--primary));
+  --circle-rest: color-mix(
+    in srgb,
+    var(--circleResting, var(--portrait-shell)) var(--circleRestingOpacity, 6%),
+    var(--circleRestingBase, transparent)
+  );
+  --circle-active: color-mix(
+    in srgb,
+    var(--circleHover, var(--portrait-shell)) var(--circleHoverOpacity, 22%),
+    var(--circleHoverBase, transparent)
+  );
+  --portrait-fill: color-mix(in srgb, var(--portrait-shell) 22%, var(--card));
+  min-height: 212px;
+  border-radius: 18px;
+  flex-direction: column;
+  padding: 29px 10px 14px;
+  gap: 15px;
+  isolation: isolate;
+  background: var(--card);
+  --gallery-shift: 0px;
+  --halo: var(--halo-rest, 9%);
+  &:is(
+    :hover,
+    :focus-within,
+    [data-selected],
+    :has(.gallery-menu[data-state='open'])
+  ) {
+    --halo: var(--halo-hover, 9%);
+  }
+}
+.portraits [data-slot='card'] .agent-artwork {
+  width: 86px;
+  height: 86px;
+  flex: none;
+  align-self: center;
+  border-radius: 50%;
+  background: var(--circle-rest);
+  box-shadow: 0 0 30px 7px
+    color-mix(in srgb, var(--portrait-shell) var(--halo, 9%), transparent);
+}
+/* Cast the shadow outside the frame that clips the circular crop. */
+.portraits .agent-artwork:has(> .avatar-photo) {
+  filter: drop-shadow(var(--avatar-shadow));
+  > .avatar-photo {
+    width: 100%;
+    height: 100%;
+    box-shadow: none;
+  }
+}
+.portraits .dex-portrait {
+  width: 48px;
+  height: 48px;
+}
+.portraits [data-slot='card'] > .flex.min-w-0 {
+  width: 100%;
+  flex-direction: column;
+  gap: 13px;
+  flex-wrap: nowrap;
+}
+.portraits [data-slot='card'] > .flex.min-w-0 > div:first-child {
+  flex: auto;
+  width: 100%;
+  min-width: 0;
+}
+.portraits [data-slot='card'] > .flex.min-w-0 > div:first-child > div {
+  justify-content: center;
+  gap: 6px;
+}
+.portraits .gallery-menu {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  width: 32px;
+  height: 32px;
+}
+.portraits span:has(> .gallery-menu) {
+  position: static;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .portraits
+    [data-signal]:not(
+      :hover,
+      :has(:focus-visible),
+      :has(.gallery-menu[data-state='open']),
+      .agent-selected,
+      :where([data-preview-hover] .portraits > :first-child > [data-signal])
+    )
+    :is(.gallery-menu, .row-open):not(
+      :where([data-offline-pinned='true'] [data-signal='offline'] .diagnose)
+    ) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (max-width: 540px) {
+  .portraits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .portraits [data-slot='card'] {
+    min-height: 178px;
+    padding: 36px 6px 10px;
+    gap: 12px;
+  }
+  .portraits [data-slot='card'] > .flex.min-w-0 {
+    gap: 8px;
+  }
+  .portraits [data-slot='card'] .agent-artwork {
+    width: 60px;
+    height: 60px;
+  }
+  .portraits .gallery-menu {
+    top: 2px;
+    right: 2px;
+  }
+}
+@media (any-pointer: coarse) {
+  .portraits .gallery-menu {
+    width: 40px;
+    height: 40px;
+  }
+}
+.portraits
+  :is(
+    [data-signal='offline'],
+    [data-signal='paused'],
+    [data-signal='disabled'],
+    [data-signal='off']
+  )
+  [data-slot='card'] {
+  background: var(--card);
+  .agent-artwork {
+    box-shadow: none;
+    background: var(--circle-rest);
+  }
+  .agent-artwork > :is(img, canvas, svg, div) {
+    filter: saturate(0.32) brightness(0.68);
+  }
+  .dex-rain {
+    display: none;
+  }
+  .dex-portrait img {
+    animation: none;
+    translate: none;
+  }
+  h3 {
+    color: var(--muted-foreground);
+  }
+}
+.portraits .connection-control,
+.portraits .joining {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 99px;
+  height: 36px;
+  width: 36px;
+  color: #a4a4ab;
+  border: 1px solid #88889155;
+  background: #88889109;
+  cursor: pointer;
+}
+.portraits .diagnose {
+  border-style: dashed;
+}
+.portraits .joining {
+  width: auto;
+  font-size: 12px;
+  padding: 0 12px;
+  gap: 7px;
+  cursor: progress;
+  border: 0;
+}
+.portraits .joining i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #9995;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: af-turn 0.8s linear infinite;
+}
+.portraits
+  [data-slot='card']:has(.joining[data-power-on='true'])
+  .agent-artwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: conic-gradient(
+    transparent 25%,
+    color-mix(in srgb, var(--portrait-shell) 20%, transparent) 73%,
+    var(--portrait-shell) 98%,
+    transparent
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 2px),
+    black calc(100% - 1.5px)
+  );
+  animation: af-turn 1.6s linear infinite;
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (prefers-reduced-motion: no-preference) {
+  .portraits [data-slot='card'] :is(.row-open, .gallery-menu) {
+    scale: var(--open-size, 1);
+    --reveal: var(--open-delay, var(--gallery-delay, 100ms));
+    transition:
+      opacity 95ms ease-out var(--reveal),
+      scale 95ms ease-out var(--reveal),
+      border-color 140ms,
+      background-color 140ms;
+  }
+  /* Keep the target available immediately on a direct approach. */
+  .portraits
+    [data-slot='card']:has(
+      :is(.row-open, .gallery-menu):is(
+        :hover,
+        :focus-visible,
+        [data-near='true']
+      )
+    )
+    :is(.row-open, .gallery-menu) {
+    transition:
+      border-color 140ms,
+      background-color 140ms;
+  }
+  .portraits [data-slot='card']:has(.row-open, .joining) > .flex.min-w-0 {
+    gap: max(13px, calc(var(--gallery-lift, 12px) + 1px));
+  }
+  /* 72px + 12px puts the resting portrait center at 38% of a 220px card. */
+  .portraits
+    [data-signal]:not(
+      :hover,
+      :focus-within,
+      :has(.gallery-menu[data-state='open']),
+      .agent-selected,
+      :where([data-offline-pinned='true'] [data-signal='offline']),
+      :where([data-preview-hover] .portraits > :first-child > [data-signal])
+    )
+    [data-slot='card']:has(.row-open, .joining) {
+    --gallery-shift: var(--gallery-lift, 12px);
+    --settle-delay: 95ms;
+    --open-delay: 0ms;
+    --open-size: 0.92;
+  }
+  .portraits [data-slot='card'] > .flex.min-w-0 > div:first-child,
+  .portraits [data-slot='card'] .agent-artwork {
+    translate: 0 var(--gallery-shift);
+    transition:
+      translate var(--gallery-speed, 640ms) cubic-bezier(0.22, 0.72, 0.22, 1)
+        var(--settle-delay, 0ms),
+      background-color 0.4s;
+  }
+}
+.portraits .gallery-light::before,
+.portraits .gallery-beat {
+  position: absolute;
+  pointer-events: none;
+  z-index: -2;
+  left: 50%;
+  top: var(--frame-center, 72px);
+  translate: -50% calc(-50% + var(--gallery-shift));
+  transition:
+    opacity var(--gallery-speed, 640ms),
+    translate var(--gallery-speed, 640ms) cubic-bezier(0.22, 0.72, 0.22, 1)
+      var(--settle-delay, 0ms);
+}
+@media (max-width: 540px) {
+  .portraits .gallery-light::before,
+  .portraits .gallery-beat {
+    top: var(--frame-center, 66px);
+  }
+}
+.portraits .gallery-light::before {
+  content: '';
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+    ellipse 75% 50%,
+    var(--portrait-shell),
+    transparent
+  );
+  opacity: 0;
+}
+.portraits :is([data-signal='online'], [data-signal='unknown']) {
+  .gallery-light::before {
+    opacity: calc(var(--gallery-idle, 7%) * var(--halo, 9%) / 9%);
+  }
+  &:is(
+      :hover,
+      :focus-within,
+      :has(.gallery-menu[data-state='open']),
+      .agent-selected,
+      :where([data-preview-hover] .portraits > :first-child > [data-signal])
+    )
+    [data-slot='card'] {
+    .gallery-light::before {
+      opacity: var(--gallery-active, 12%);
+    }
+    :where(.agent-artwork) {
+      background: var(--circle-active);
+    }
+    .gallery-beat {
+      width: 100%;
+      height: 100%;
+      /* Clip both waves at the portrait edge, independently of the pointer glow. */
+      --edge: 43px;
+      @media (max-width: 540px) {
+        --edge: 30px;
+      }
+      mask-image: radial-gradient(
+        circle,
+        transparent var(--edge),
+        black calc(var(--edge) + 1px)
+      );
+      --gap: var(--gallery-gap, 710ms);
+      --period: var(--gallery-period, 1333.33ms);
+      --travel: min(420ms, calc(var(--period) * 0.4));
+      /* Never cut off the follow-up wave, even with a long gap at high BPM. */
+      --cycle: max(
+        calc(var(--period) * var(--gallery-jitter, 1)),
+        calc(var(--gap) + var(--travel) + 60ms)
+      );
+      animation: var(--gallery-cycle, gallery-ripple)
+        calc(var(--cycle) + var(--gallery-rest, 1030ms)) linear both;
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          closest-side,
+          transparent 42%,
+          var(--portrait-shell) 70%,
+          transparent
+        );
+        animation: var(--gallery-pulse, pulse-a) var(--travel) ease-out both;
+      }
+      &::after {
+        --peak: calc(var(--gallery-wave, 0%) * 0.62);
+        --reach: 1.05;
+        animation-delay: var(--gap);
+      }
+    }
+  }
+}
+/* The clock includes the quiet part of each beat. Alternating names let
+   the next beat take a fresh duration without retiming a running animation. */
+@keyframes gallery-ripple {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes gallery-echo {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pulse-a {
+  from {
+    scale: 0.44;
+    opacity: 0;
+  }
+  30% {
+    opacity: var(--peak, var(--gallery-wave, 0%));
+  }
+  to {
+    scale: var(--reach, 1.24);
+    opacity: 0;
+  }
+}
+@keyframes pulse-b {
+  from {
+    scale: 0.44;
+    opacity: 0;
+  }
+  30% {
+    opacity: var(--peak, var(--gallery-wave, 0%));
+  }
+  to {
+    scale: var(--reach, 1.24);
+    opacity: 0;
+  }
+}
+.portraits
+  [data-slot='card']:has(.joining[data-power-on='true'])
+  .gallery-light::before {
+  animation: af-flash 0.66s ease-out;
+}
+.portraits [data-slot='card']:has(.joining[data-power-on='true']) .dex-stage {
+  animation: af-spark 0.66s ease-out;
+}
+.portraits [data-slot='card']:has(a[data-restored]) .dex-stage {
+  animation: af-awake 0.78s ease-out;
+}
+.portraits [data-slot='card']:has(a[data-restored]) .gallery-light::before {
+  animation: af-flash 0.95s ease-out;
+}
+@keyframes af-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes af-flash {
+  0% {
+    opacity: 0;
+  }
+  21% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes af-spark {
+  0%,
+  100% {
+    filter: saturate(0.39) brightness(0.57);
+  }
+  20% {
+    filter: saturate(1) brightness(1.32);
+  }
+}
+@keyframes af-awake {
+  from {
+    filter: saturate(0.39) brightness(0.57);
+  }
+  to {
+    filter: saturate(1) brightness(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portraits .gallery-beat {
+    display: none;
+  }
+  .portraits .gallery-light::before,
+  .portraits .gallery-beat,
+  .portraits .gallery-beat::before,
+  .portraits .gallery-beat::after,
+  .portraits .joining i,
+  .portraits
+    [data-slot='card']:has(.joining[data-power-on='true'])
+    .agent-artwork::after,
+  .portraits [data-slot='card'] .dex-stage,
+  .portraits [data-slot='card'] .agent-artwork {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* A single transparent lighting layer keeps the mask off the actual artwork. */
+.gallery-light {
+  display: none;
+}
+.portraits .gallery-light {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  z-index: -1;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Reserve the halo at its final coordinates even while power is off. */
+  .portraits .gallery-halo {
+    opacity: 0;
+    position: absolute;
+    top: var(--frame-center, 72px);
+    left: 50%;
+    translate: -50% calc(-50% + var(--gallery-shift));
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 0 30px 7px
+      color-mix(in srgb, var(--portrait-shell) var(--halo, 9%), transparent);
+    transition:
+      translate var(--gallery-speed, 640ms) cubic-bezier(0.22, 0.72, 0.22, 1)
+        var(--settle-delay, 0ms),
+      opacity 320ms ease-out,
+      box-shadow 180ms ease-out,
+      background-color 0.4s;
+    @media (max-width: 540px) {
+      top: var(--frame-center, 66px);
+      width: 60px;
+      height: 60px;
+    }
+  }
+  .portraits
+    :is([data-signal='online'], [data-signal='unknown'])
+    [data-slot='card'] {
+    .agent-artwork {
+      background: var(--circle-rest);
+      box-shadow: none;
+    }
+    .gallery-halo {
+      opacity: 1;
+    }
+    .gallery-light::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      --r: var(--gallery-radius, 75px);
+      --x: var(--pointer-x, -150px);
+      --y: var(--pointer-y, -150px);
+      --ink: var(--portrait-shell);
+      --mist: color-mix(in srgb, var(--ink) 62%, transparent);
+      --solid: calc(100% - var(--gallery-edge, 65%));
+      --head: radial-gradient(
+        circle var(--r) at var(--x) var(--y),
+        var(--ink) var(--solid),
+        transparent
+      );
+      background: var(--flow-paint);
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+  }
+  .gallery-tracking[data-tracking]
+    .portraits
+    :is([data-signal='online'], [data-signal='unknown'])
+    [data-slot='card']
+    .gallery-light::after {
+    opacity: var(--gallery-dimming, var(--gallery-active, 12%));
+  }
+}
+[data-flow='Glass'] .gallery-tracking {
+  --follow-rate: 4.5;
+}
+[data-flow='Bubble'] .gallery-tracking {
+  --follow-rate: 3.6;
+}
+.portraits .gallery-light::after {
+  --flow-paint:
+    var(--head),
+    radial-gradient(
+      circle calc(var(--r) * 0.86) at
+        calc(var(--x) + var(--tx) * 0.54 - var(--ty) * 0.22)
+        calc(var(--y) + var(--ty) * 0.54 + var(--tx) * 0.22),
+      var(--mist) var(--solid),
+      transparent
+    ),
+    radial-gradient(
+      circle calc(var(--r) * 0.68) at
+        calc(var(--x) + var(--tx) + var(--ty) * 0.14)
+        calc(var(--y) + var(--ty) - var(--tx) * 0.14),
+      var(--mist) var(--solid),
+      transparent
+    );
+}
+[data-flow='Bubble'] .portraits .gallery-light::after {
+  --flow-paint:
+    radial-gradient(
+      circle calc(var(--r) * 0.78) at var(--x) var(--y),
+      var(--ink) var(--solid),
+      transparent
+    ),
+    radial-gradient(
+      circle calc(var(--r) * 0.63) at calc(var(--x) + var(--tx) * 0.8)
+        calc(var(--y) + var(--ty) * 0.8),
+      var(--ink) var(--solid),
+      transparent
+    );
+}
+[data-flow='Glass'] .portraits .gallery-light::after {
+  --flow-paint:
+    radial-gradient(
+      ellipse calc(var(--r) * 0.76) calc(var(--r) * 0.56) at var(--x) var(--y),
+      var(--ink) var(--solid),
+      transparent
+    ),
+    radial-gradient(
+      ellipse calc(var(--r) * 0.86) calc(var(--r) * 0.48) at
+        calc(var(--x) + var(--tx) * 0.7) calc(var(--y) + var(--ty) * 0.7),
+      color-mix(in srgb, var(--ink) 60%, white) var(--solid),
+      transparent
+    );
+  backdrop-filter: blur(3px);
+  mask-image:
+    radial-gradient(
+      circle var(--r) at var(--x) var(--y),
+      black var(--solid),
+      transparent
+    ),
+    radial-gradient(
+      circle var(--r) at calc(var(--x) + var(--tx) * 0.7)
+        calc(var(--y) + var(--ty) * 0.7),
+      black var(--solid),
+      transparent
+    );
+}
+/* Paint one moving light. The offset falls to zero as the lag point catches up. */
+[data-trail-only='true'] .portraits .gallery-light::after {
+  --follow: calc(var(--x) + var(--tx)) calc(var(--y) + var(--ty));
+  --flow-paint: radial-gradient(
+    circle var(--r) at var(--follow),
+    var(--ink) var(--solid),
+    transparent
+  );
+}
+[data-trail-only='true'][data-flow='Bubble'] .portraits .gallery-light::after {
+  --flow-paint: radial-gradient(
+    circle calc(var(--r) * 0.78) at var(--follow),
+    var(--ink) var(--solid),
+    transparent
+  );
+}
+[data-trail-only='true'][data-flow='Glass'] .portraits .gallery-light::after {
+  --flow-paint: radial-gradient(
+    ellipse calc(var(--r) * 0.86) calc(var(--r) * 0.56) at var(--follow),
+    color-mix(in srgb, var(--ink) 75%, white) var(--solid),
+    transparent
+  );
+  mask-image: radial-gradient(
+    circle var(--r) at var(--follow),
+    black var(--solid),
+    transparent
+  );
+}
+[data-pointer-glow='false'] .portraits .gallery-light::after,
+[data-ripple='false'] .portraits .gallery-beat {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-breathing='true']
+    .portraits
+    :is([data-signal='online'], [data-signal='unknown']):is(
+      :hover,
+      :focus-within,
+      :has(.gallery-menu[data-state='open']),
+      .agent-selected,
+      :where([data-preview-hover] .portraits > :first-child > [data-signal])
+    )
+    .gallery-breath {
+    position: absolute;
+    inset: 0;
+    --center: var(--frame-center, 72px);
+    --edge: 43px;
+    @media (max-width: 540px) {
+      --center: var(--frame-center, 66px);
+      --edge: 30px;
+    }
+    mask-image: radial-gradient(
+      circle at 50% var(--center),
+      transparent var(--edge),
+      black calc(var(--edge) + 1px)
+    );
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% var(--center);
+      background: radial-gradient(
+        circle var(--gallery-spread, 105px) at 50% var(--center),
+        var(--portrait-shell) 32%,
+        transparent
+      );
+      animation: gallery-breathe var(--gallery-breath-period, 5s) ease-in-out
+        infinite;
+    }
+  }
+}
+@keyframes gallery-breathe {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 0.64;
+  }
+  42% {
+    opacity: var(--gallery-breath, 10%);
+    scale: 1;
+  }
+}
+
+.portraits [data-signal] h3 {
+  font-family: var(--gallery-name, inherit);
+  font-size: var(--gallery-size, 1rem);
+  font-weight: var(--gallery-weight, 500);
+}
+/* Only the dot plane receives the pointer mask. The light layers keep
+   their own colour, timing and opacity whether the grid is visible or not. */
+[data-ambient='false'] .portraits .gallery-light::before,
+[data-ambient='false'] .portraits .gallery-halo {
+  display: none;
+}
+[data-ambient='false']
+  .portraits
+  :is([data-signal='online'], [data-signal='unknown'])
+  [data-slot='card']
+  .agent-artwork {
+  box-shadow: none;
+}
+/* Move only the cutout with the portrait. Keep the grid anchored to the card. */
+.portraits .gallery-dot-clip {
+  position: absolute;
+  inset: 0;
+  --portrait-center: var(--frame-center, 72px);
+  --portrait-radius: 43px;
+  mask-image: radial-gradient(
+    circle at 50% var(--portrait-center),
+    transparent var(--portrait-radius),
+    black calc(var(--portrait-radius) + 1px)
+  );
+  mask-position: 0 var(--gallery-shift);
+  @media (max-width: 540px) {
+    --portrait-center: var(--frame-center, 66px);
+    --portrait-radius: 30px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition: mask-position var(--gallery-speed, 640ms)
+      cubic-bezier(0.22, 0.72, 0.22, 1) var(--settle-delay, 0ms);
+  }
+}
+[data-reveal='true'][data-offline-dots='false']
+  .portraits
+  [data-signal='offline']
+  .gallery-dots,
+.gallery-dots {
+  display: none;
+}
+[data-pinpoints='true'] .portraits .gallery-dots {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: var(--button-hover, var(--portrait-shell));
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background-color 140ms;
+  }
+  opacity: var(--gallery-reveal-opacity, 63%);
+  --pin: calc(var(--gallery-dot, 2px) / 2);
+  --static-grid: radial-gradient(
+    circle,
+    black calc(var(--pin) - 0.35px),
+    transparent calc(var(--pin) + 0.35px)
+  );
+  mask-image: var(--dot-mask, var(--static-grid));
+  mask-size: var(--gallery-pitch, 6px) var(--gallery-pitch, 6px);
+  mask-position: center;
+}
+/* Updating dots follow the same palette as the orbit, independent of button tint. */
+.portraits [data-signal='updating'] .gallery-light .gallery-dots {
+  background-color: var(--artwork-shell, var(--primary));
+}
+[data-pinpoints='true'][data-reveal='true']
+  .portraits
+  .gallery-light
+  .gallery-dots {
+  --static-grid: linear-gradient(transparent, transparent);
+}
+[data-pinpoints='true']
+  .portraits
+  .gallery-light[style*='--dot-mask']
+  .gallery-dots {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+/* Deeper tints on pale cards. Compress the brightest colours most, and
+   keep the original hue, avatar and foreground text. */
+@supports (color: oklch(from red l c h)) {
+  [data-theme-mode='light'] .portraits .gallery-light {
+    --portrait-shell: var(--light-shell);
+    --light-shell: oklch(
+      from var(--artwork-shell, var(--primary))
+        calc(l - max(0, l - 0.36) * var(--gallery-depth, 0)) c h
+    );
+  }
+}
+
+/* Reserve the details column in sync with the page widening. */
+.agents-page {
+  --profile-width: clamp(18rem, 23vw, 21rem);
+  --profile-motion: 320ms cubic-bezier(0.22, 0.72, 0.22, 1);
+}
+.agent-layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 0px;
+}
+.agent-layout[data-expanded='true'] {
+  grid-template-columns: minmax(0, 1fr) calc(var(--profile-width) + 1.5rem);
+}
+.agent-profile {
+  width: var(--profile-width);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agents-page {
+    transition: max-width var(--profile-motion);
+  }
+  .agent-layout {
+    transition: grid-template-columns var(--profile-motion);
+  }
+  .agent-profile {
+    animation: profile-enter var(--profile-motion) both;
+  }
+  .agent-profile > div {
+    animation: profile-content 200ms ease-out both;
+  }
+}
+@keyframes profile-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.985);
+    clip-path: inset(0 0 0 85% round 24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 round 24px);
+  }
+}
+@keyframes profile-content {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+[data-hover-border='true']
+  .portraits
+  [data-signal]
+  [data-slot='card']:is(
+    :hover,
+    :has(:focus-visible),
+    :has(.gallery-menu[data-state='open'])
+  ) {
+  --frame-color: var(--portrait-shell);
+}
+[data-selection-colour='true'] .portraits .agent-selected > [data-slot='card'] {
+  --selection-ink: var(--portrait-shell);
+}
+
+/* Build on the existing 1px, 20% foreground hover edge without shifting content. */
+.portraits .agent-selected > [data-slot='card'] {
+  --selection-ink: color-mix(
+    in srgb,
+    var(--foreground) var(--gallery-selectionBrightness, 24%),
+    var(--card)
+  );
+  border-color: var(--selection-ink);
+  box-shadow: 0 0 0 calc(var(--gallery-selectionWidth, 1.5px) - 1px)
+    var(--selection-ink);
+}
+
+.portraits .primary-marker {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  inset-inline-start: 14px;
+  top: 14px;
+}
+.portraits .primary-marker[data-marker='Crown'] {
+  left: 50%;
+  top: var(--frame-center, 72px);
+  translate: 18px calc(17px + var(--gallery-shift));
+  width: 24px;
+  height: 24px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 2px var(--card);
+  border-radius: 50%;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate var(--gallery-speed, 640ms)
+      cubic-bezier(0.22, 0.72, 0.22, 1) var(--settle-delay, 0ms);
+  }
+  @media (max-width: 540px) {
+    top: var(--frame-center, 66px);
+    translate: 10px calc(10px + var(--gallery-shift));
+    width: 21px;
+    height: 21px;
+  }
+}
+.portraits
+  .primary-marker:where(:not([data-marker='Crown'], [data-marker='Bookmark'])) {
+  /* Round the label itself even when the card clip is composited separately. */
+  border-start-start-radius: 17px;
+  overflow: hidden;
+  inset-inline-start: 0;
+  top: 0;
+  padding: 5px 11px 5px 13px;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  @media (max-width: 540px) {
+    padding: 4px 8px 4px 10px;
+    gap: 3px;
+  }
+}
+.portraits .primary-marker[data-marker='Primary label'] {
+  border-end-end-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  --trim: 1px solid color-mix(in srgb, var(--primary) 22%, var(--card));
+  border-inline-end: var(--trim);
+  border-bottom: var(--trim);
+}
+.portraits .primary-marker[data-marker='Corner trace'] {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-start-start-radius: inherit;
+    border-top: 2px solid;
+    border-inline-start: 2px solid;
+    mask-image: radial-gradient(
+      ellipse 100% 100% at top left,
+      black 48%,
+      transparent 100%
+    );
+  }
+}
+.portraits .primary-marker[data-marker='Angled tab'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding-inline-end: 21px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.portraits .primary-marker[data-marker='Diagonal ribbon'] {
+  width: 105px;
+  height: 19px;
+  top: 21px;
+  inset-inline-start: -22px;
+  padding: 0;
+  gap: 3px;
+  font-size: 10px;
+  rotate: -45deg;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  border-block: 1px solid color-mix(in srgb, var(--primary) 32%, var(--card));
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+}
+
+.portraits [data-signal='online'] {
+  --halo-rest: var(--gallery-Online-haloResting, 9%);
+  --halo-hover: var(--gallery-Online-haloHover, 9%);
+  --gallery-opacity: var(--gallery-Online-opacity, 100%);
+  --circleResting: var(--gallery-Online-circleResting);
+  --circleRestingBase: var(--gallery-Online-circleRestingBase);
+  --circleHover: var(--gallery-Online-circleHover);
+  --circleHoverBase: var(--gallery-Online-circleHoverBase);
+  --circleRestingOpacity: var(--gallery-Online-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Online-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Online-saturation);
+  --gallery-brightness: var(--gallery-Online-brightness);
+}
+.portraits [data-signal='unknown'] {
+  --halo-rest: var(--gallery-Awaiting-haloResting, 9%);
+  --halo-hover: var(--gallery-Awaiting-haloHover, 9%);
+  --gallery-opacity: var(--gallery-Awaiting-opacity, 100%);
+  --circleResting: var(--gallery-Awaiting-circleResting);
+  --circleRestingBase: var(--gallery-Awaiting-circleRestingBase);
+  --circleHover: var(--gallery-Awaiting-circleHover);
+  --circleHoverBase: var(--gallery-Awaiting-circleHoverBase);
+  --circleRestingOpacity: var(--gallery-Awaiting-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Awaiting-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Awaiting-saturation);
+  --gallery-brightness: var(--gallery-Awaiting-brightness);
+}
+.portraits [data-signal='disabled'] {
+  --gallery-opacity: var(--gallery-Paired-opacity, 100%);
+  --circleResting: var(--gallery-Paired-circleResting);
+  --circleHover: var(--gallery-Paired-circleHover);
+  --circleRestingOpacity: var(--gallery-Paired-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Paired-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Paired-saturation);
+  --gallery-brightness: var(--gallery-Paired-brightness);
+}
+
+/* Keep the surrounding effects independent of the portrait itself. */
+.portraits
+  .agent-artwork
+  :is(.dex-portrait, img:not(.dex-portrait img), canvas) {
+  opacity: var(--gallery-opacity, 100%);
+}
+.portraits
+  :is([data-signal='online'], [data-signal='unknown'], [data-signal='disabled'])
+  [data-slot='card']
+  .agent-artwork
+  :is(.dex-portrait, img:not(.dex-portrait img), canvas) {
+  filter: saturate(var(--gallery-saturation, 100%))
+    brightness(var(--gallery-brightness, 100%));
+}
+.portraits
+  [data-signal='disabled']
+  [data-slot='card']
+  .agent-artwork
+  > .dex-stage {
+  filter: none;
+}
+.portraits [data-signal='paused'] {
+  --halo-rest: var(--gallery-Disconnected-haloResting, 9%);
+  --halo-hover: var(--gallery-Disconnected-haloHover, 9%);
+  --gallery-opacity: var(--gallery-Disconnected-opacity, 100%);
+  --circleResting: var(--gallery-Disconnected-circleResting);
+  --circleHover: var(--gallery-Disconnected-circleHover);
+  --circleRestingOpacity: var(--gallery-Disconnected-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Disconnected-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Disconnected-saturation);
+  --gallery-brightness: var(--gallery-Disconnected-brightness);
+  --gallery-nameTone: var(--gallery-Disconnected-nameTone);
+  --gallery-powerSize: var(--gallery-Disconnected-powerSize);
+  --gallery-powerTint: var(--gallery-Disconnected-powerTint);
+  --button-base: var(--gallery-Disconnected-base);
+  --button-hover: var(--gallery-Disconnected-hover);
+}
+.portraits [data-signal='offline'] {
+  --halo-rest: var(--gallery-Offline-haloResting, 9%);
+  --halo-hover: var(--gallery-Offline-haloHover, 9%);
+  --gallery-opacity: var(--gallery-Offline-opacity, 100%);
+  --circleResting: var(--gallery-Offline-circleResting);
+  --circleHover: var(--gallery-Offline-circleHover);
+  --circleRestingOpacity: var(--gallery-Offline-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Offline-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Offline-saturation);
+  --gallery-brightness: var(--gallery-Offline-brightness);
+  --gallery-nameTone: var(--gallery-Offline-nameTone);
+  --gallery-powerSize: var(--gallery-Offline-powerSize);
+  --gallery-powerTint: var(--gallery-Offline-powerTint);
+  --button-base: var(--gallery-Offline-base);
+  --button-hover: var(--gallery-Offline-hover);
+}
+.portraits [data-signal='updating'] {
+  --halo-rest: var(--gallery-Updating-haloResting, 9%);
+  --halo-hover: var(--gallery-Updating-haloHover, 9%);
+  --gallery-opacity: var(--gallery-Updating-opacity, 100%);
+  --circleResting: var(--gallery-Updating-circleResting);
+  --circleHover: var(--gallery-Updating-circleHover);
+  --circleRestingOpacity: var(--gallery-Updating-circleRestingOpacity);
+  --circleHoverOpacity: var(--gallery-Updating-circleHoverOpacity);
+  --gallery-saturation: var(--gallery-Updating-saturation);
+  --gallery-brightness: var(--gallery-Updating-brightness);
+  --gallery-nameTone: var(--gallery-Updating-nameTone);
+  --gallery-powerSize: var(--gallery-Updating-powerSize);
+  --gallery-powerTint: var(--gallery-Updating-powerTint);
+  --button-base: var(--gallery-Updating-base);
+  --button-hover: var(--gallery-Updating-hover);
+}
+.portraits
+  :is([data-signal='paused'], [data-signal='offline'], [data-signal='updating'])
+  [data-slot='card'] {
+  .agent-artwork {
+    box-shadow: none;
+    background: var(--circle-rest);
+  }
+  .agent-artwork > :is(img, canvas, svg, div) {
+    filter: saturate(var(--gallery-saturation, 0%))
+      brightness(var(--gallery-brightness, 52%));
+  }
+  h3 {
+    color: color-mix(
+      in srgb,
+      var(--text-strong) var(--gallery-nameTone, 100%),
+      var(--muted-foreground)
+    );
+  }
+  :is(.connection-control, .gallery-menu) {
+    --control-size: var(--gallery-powerSize, 36px);
+    --accent-ink: var(--button-base, var(--portrait-shell));
+    background: color-mix(in srgb, var(--accent-ink) 9%, var(--card));
+    border-color: color-mix(in srgb, var(--accent-ink) 38%, var(--card));
+    &:is(:hover, :focus-visible, [data-near='true'], [data-state='open']) {
+      --accent-ink: var(--button-hover, var(--portrait-shell));
+      background: color-mix(in srgb, var(--accent-ink) 22%, var(--card));
+      border-color: color-mix(in srgb, var(--accent-ink) 65%, var(--card));
+      color: var(--foreground);
+    }
+    &:not(:hover, :focus-visible, [data-near='true'], [data-state='open']) {
+      color: color-mix(
+        in srgb,
+        var(--accent-ink) var(--gallery-powerTint, 0%),
+        var(--muted-foreground)
+      );
+    }
+  }
+}
+
+.portraits [data-slot='card'] .connection-control {
+  width: auto;
+  height: var(--control-size, 36px);
+  min-width: var(--control-size, 36px);
+  max-width: 100%;
+  padding: 0 min(9px, calc((var(--control-size, 36px) - 18px) / 2));
+  gap: 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  svg {
+    flex: none;
+  }
+  &:is(:hover, :focus-visible) {
+    color: var(--foreground);
+  }
+  .issue-label {
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    max-width: 0;
+    opacity: 0;
+    transition:
+      max-width 180ms ease,
+      opacity 130ms ease,
+      margin 180ms ease;
+  }
+  &:is(:hover, :focus-visible, [data-near='true']) .issue-label {
+    margin-inline: 6px 2px;
+    max-width: 92px;
+    opacity: 1;
+  }
+  @media (any-pointer: coarse) {
+    padding-inline: 9px;
+    .issue-label {
+      margin-inline: 6px 2px;
+      max-width: 92px;
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .issue-label {
+      transition: none;
+    }
+  }
+}
+
+.portraits [data-signal='updating'] {
+  .dex-rain {
+    display: none;
+  }
+  [data-slot='card'] .dex-portrait img {
+    animation: none;
+    translate: none;
+  }
+}
+.update-feed {
+  font-family: var(--feed-font, var(--font-body));
+  font-size: var(--gallery-Updating-feedSize, 12px);
+  font-weight: var(--gallery-Updating-feedWeight, 400);
+  line-height: 1.1;
+  color: color-mix(
+    in srgb,
+    var(--foreground) var(--gallery-Updating-feedTone, 25%),
+    var(--muted-foreground)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-feed > span {
+    animation: step-fade 260ms ease-out;
+  }
+}
+@keyframes step-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (prefers-reduced-motion: no-preference) {
+  .portraits [data-signal='paused'] [data-slot='card'] {
+    --gallery-shift: var(--gallery-Disconnected-lift, 0px);
+  }
+  .portraits [data-signal='offline'] [data-slot='card'] {
+    --gallery-shift: var(--gallery-Offline-lift, 0px);
+  }
+  .portraits [data-signal='updating'] [data-slot='card'] {
+    --gallery-shift: var(--gallery-Updating-lift, 0px);
+  }
+}
+
+.update-orbit {
+  display: none;
+}
+[data-update-ring='true'] .portraits [data-signal='updating'] .update-orbit {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  inset: var(--gallery-Updating-ringInset, 2px);
+  border-radius: 50%;
+  --period: var(--gallery-Updating-ringPeriod, 2400ms);
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity 180ms ease-out;
+  }
+  > span {
+    position: absolute;
+    inset: 0;
+    rotate: var(--phase);
+    &:nth-child(1) {
+      --phase: 0deg;
+      --speed: 1;
+      --size: 1;
+    }
+    &:nth-child(2) {
+      --phase: 120deg;
+      --speed: 1.34;
+      --size: 0.78;
+      inset: 3%;
+    }
+    &:nth-child(3) {
+      --phase: 240deg;
+      --speed: 0.78;
+      --size: 0.58;
+      inset: 6%;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      animation:
+        af-turn calc(var(--period) * var(--speed)) linear infinite,
+        orbit-drift calc(var(--period) * var(--speed) * 0.65) ease-in-out
+          infinite alternate;
+      animation-play-state: paused;
+    }
+  }
+  i {
+    position: absolute;
+    inset: 0;
+    transform: rotate(calc(-1 * var(--index) * var(--brick-spacing, 11deg)));
+    opacity: calc(1 - var(--index) * 0.15);
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      translate: -50% 0;
+      background: var(--portrait-shell);
+      width: max(
+        1px,
+        calc(
+          (3px + var(--gallery-Updating-ringWidth, 1.5px)) * var(--size) *
+            (1 - var(--index) * 0.12)
+        )
+      );
+      aspect-ratio: 1;
+    }
+  }
+}
+[data-update-ring='true']
+  .portraits
+  [data-signal='updating']
+  [data-slot='card']:is(:hover, :focus-within, [data-selected])
+  .update-orbit {
+  opacity: var(--gallery-Updating-ringLight, 85%);
+  > span {
+    animation-play-state: running;
+  }
+}
+@keyframes orbit-drift {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portraits [data-slot='card'][data-power-down] {
+    .agent-artwork::after {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      border-radius: 50%;
+      pointer-events: none;
+      border: 1.5px solid var(--portrait-shell);
+      box-shadow: inset 0 0 10px
+        color-mix(in srgb, var(--portrait-shell) 28%, transparent);
+      animation: power-down 640ms ease-in-out both;
+    }
+    .dex-rain {
+      opacity: 0;
+      transition: opacity 180ms;
+    }
+    .gallery-halo,
+    .gallery-light::before {
+      opacity: 0;
+      transition: opacity 460ms ease-out;
+    }
+  }
+  .portraits
+    [data-signal='paused']
+    [data-power-down]
+    .agent-artwork
+    > :is(img, canvas, svg, div) {
+    transition: filter 440ms ease-out;
+  }
+}
+@keyframes power-down {
+  0% {
+    opacity: 0;
+    scale: 1;
+  }
+  18% {
+    opacity: 0.72;
+    scale: 0.98;
+  }
+  66% {
+    opacity: 0.38;
+    scale: 0.72;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.61;
+  }
+}
+
+[data-glow-preview]
+  .portraits
+  [data-signal='offline']
+  [data-slot='card']
+  .gallery-light::before {
+  transition-duration: 0ms, var(--gallery-speed, 640ms), 0ms;
+}
+@property --offline-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 105px;
+}
+[data-match-online~='Disconnected']
+  .portraits
+  [data-signal='paused']
+  [data-slot='card'],
+[data-match-online~='Updating']
+  .portraits
+  [data-signal='updating']
+  [data-slot='card'],
+[data-match-online~='Offline']
+  .portraits
+  [data-signal='offline']
+  [data-slot='card'] {
+  --status-light: var(--artwork-shell, var(--primary));
+  [data-signal='paused'] & {
+    --status-light: var(--muted-foreground);
+  }
+  [data-signal='offline'] & {
+    --status-light: var(--danger, var(--destructive));
+  }
+  --circleRestingBase: var(--gallery-Online-circleRestingBase);
+  --circleHoverBase: var(--gallery-Online-circleHoverBase);
+
+  .gallery-light {
+    --artwork-shell: var(--status-light);
+    --portrait-shell: var(--light-shell, var(--artwork-shell));
+  }
+  .gallery-light::before {
+    opacity: calc(var(--gallery-idle, 7%) * var(--halo, 9%) / 9%);
+  }
+  &:is(
+      :hover,
+      :focus-within,
+      [data-selected],
+      :has(.gallery-menu[data-state='open'])
+    )
+    .gallery-light::before {
+    opacity: var(--gallery-active, 12%);
+  }
+  .gallery-halo {
+    opacity: 1;
+  }
+  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+    .agent-artwork {
+      box-shadow: 0 0 30px 7px
+        color-mix(in srgb, var(--status-light) var(--halo, 9%), transparent);
+    }
+  }
+}
+.portraits
+  [data-signal='offline']:not(:where([data-match-online~='Offline'] *))
+  [data-slot='card'] {
+  .gallery-light::before {
+    display: block;
+    /* Allow the full 240px radius before clipping at the card edges. */
+    width: 480px;
+    height: 480px;
+    --offline-radius: var(--gallery-Offline-glowRestRadius, 105px);
+    transition-property: opacity, translate, --offline-radius;
+    background: radial-gradient(
+      circle var(--offline-radius),
+      var(--offline-ink, transparent),
+      transparent
+    );
+    opacity: var(--gallery-Offline-glowRest, 10%);
+  }
+  &:is(
+      :hover,
+      :focus-within,
+      :has(.gallery-menu[data-state='open']),
+      [data-selected]
+    )
+    .gallery-light::before {
+    --offline-radius: var(--gallery-Offline-glowHoverRadius, 105px);
+    opacity: var(--gallery-Offline-glowHover, 18%);
+  }
+}
+
+/* Retain the fade even on a direct approach and when the status pill
+   is replaced by Reconnect under a stationary pointer. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (prefers-reduced-motion: no-preference) {
+  .portraits
+    [data-signal='paused']
+    [data-slot='card']:has(.power)
+    :is(.power, .gallery-menu) {
+    transition:
+      opacity 220ms ease-out var(--open-delay, 65ms),
+      scale 220ms ease-out var(--open-delay, 65ms),
+      transform 140ms ease-out,
+      background-color 140ms,
+      border-color 140ms,
+      color 140ms;
+    &:active {
+      transition-duration: 220ms, 220ms, 65ms, 140ms, 140ms, 140ms;
+    }
+  }
+  @starting-style {
+    .portraits
+      [data-signal='paused']
+      [data-slot='card'][data-power-down]
+      .power {
+      opacity: 0;
+      scale: 0.92;
+    }
+  }
+}
+
+/* A decorative inset leaves the selection outline and pointer targets intact. */
+.frame-sample {
+  display: block;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  --portrait-shell: var(--primary);
+  --frame-length: 8px;
+  --frame-alpha: 0.85;
+}
+:where([data-frame]:not([data-frame='Current']))
+  :is(.portraits [data-slot='card'], .frame-sample)::before,
+:where(
+    [data-frame='Current']:is(
+      [data-danger-border='true'],
+      [data-broken-border='true']
+    )
+  )
+  .portraits
+  :where([data-signal='offline'])
+  [data-slot='card']::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border-radius: inherit;
+  color: var(--frame-color, var(--portrait-shell));
+  opacity: var(--frame-alpha, 0.52);
+  transition: opacity 180ms ease;
+}
+.portraits
+  [data-signal]:is(
+    [data-signal='paused'],
+    [data-signal='offline'],
+    [data-signal='disabled']
+  )
+  [data-slot='card'] {
+  --frame-color: var(--muted-foreground);
+}
+.portraits
+  [data-slot='card']:is(
+    :hover,
+    :focus-within,
+    :has(.gallery-menu[data-state='open'])
+  ) {
+  --frame-alpha: 0.92;
+}
+[data-frame='Corners']
+  :is(.portraits [data-slot='card'], .frame-sample)::before {
+  border: 2px solid;
+  --cap: var(--frame-length, 28px);
+  mask:
+    linear-gradient(black 0 0) left top,
+    linear-gradient(black 0 0) right top,
+    linear-gradient(black 0 0) left bottom,
+    linear-gradient(black 0 0) right bottom;
+  mask-size: var(--cap) var(--cap);
+  mask-repeat: no-repeat;
+}
+[data-frame='Sheen'] :is(.portraits [data-slot='card'], .frame-sample)::before {
+  padding: 1px;
+  background:
+    linear-gradient(
+      135deg,
+      currentColor,
+      transparent 45%,
+      transparent 65%,
+      currentColor
+    ),
+    linear-gradient(165deg, var(--foreground), transparent 34%);
+  mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  mask-composite: exclude;
+}
+[data-frame='Pinpoints']
+  :is(.portraits [data-slot='card'], .frame-sample)::before,
+[data-frame='Current']:is(
+    [data-danger-border='true'],
+    [data-broken-border='true']
+  )
+  .portraits
+  [data-signal='offline']
+  [data-slot='card']::before {
+  inset: var(--frame-inset, 7px);
+  border: 2px dotted;
+  border-radius: calc(17px - var(--frame-inset, 7px));
+  mask: linear-gradient(
+    to bottom,
+    black,
+    transparent 40%,
+    transparent 60%,
+    black
+  );
+}
+[data-frame='Pinpoints'] .frame-sample::before {
+  inset: 1px;
+  border-radius: 5px;
+}
+
+:is([data-border-colour='Status'], [data-border-colour='Grey'])
+  .portraits
+  [data-signal]
+  [data-slot='card'] {
+  --frame-color: var(--muted-foreground);
+}
+[data-border-colour='Status']
+  .portraits
+  [data-signal='online']
+  [data-slot='card'] {
+  --frame-color: var(--ok);
+}
+[data-border-colour='Status']
+  .portraits
+  [data-signal='updating']
+  [data-slot='card'] {
+  --frame-color: var(--warn);
+}
+[data-border-colour='Status']
+  .portraits
+  [data-signal='offline']
+  [data-slot='card'],
+[data-danger-border='true']
+  .portraits
+  [data-signal='offline']
+  [data-slot='card'] {
+  --frame-color: var(--danger, var(--destructive));
+}
+/* Mix short packets with longer gaps and keep the fade along the sides. */
+[data-frame][data-broken-border='true']
+  .portraits
+  [data-signal='offline']
+  [data-slot='card']::before {
+  inset: var(--frame-inset, 7px);
+  border-radius: calc(17px - var(--frame-inset, 7px));
+  border: 2px solid;
+  padding: 0;
+  background: none;
+  mask:
+    repeating-conic-gradient(
+      from 13deg,
+      black 0deg 5deg,
+      transparent 5deg 7deg,
+      black 7deg 8.2deg,
+      transparent 8.2deg 10deg,
+      black 10deg 12deg,
+      transparent 12deg 17deg,
+      black 17deg 25deg,
+      transparent 25deg 27deg,
+      black 27deg 29deg,
+      transparent 29deg 33deg
+    ),
+    linear-gradient(black, transparent 40% 60%, black);
+  mask-composite: intersect;
+}
+
+/* Keep the portrait and its masks on the same axis. At rest the centre
+   sits near 38% of the card height. The dotted line sits 8px from the edge. */
+[data-frame='Pinpoints'] .portraits [data-slot='card'] {
+  --frame-inset: 7px;
+  --frame-center: 78px;
+  --frame-gap: 8px;
+  --frame-pad: calc(var(--frame-inset) + 2px + var(--frame-gap));
+  padding: calc(var(--frame-center) - 43px) var(--frame-pad) 21px;
+  .gallery-dot-clip {
+    /* Clear the 2px track without shifting the shared pointer coordinates. */
+    --dot-inset: calc(var(--frame-inset) + 3px);
+    clip-path: inset(var(--dot-inset) round calc(17px - var(--dot-inset)));
+  }
+  .gallery-menu {
+    inset-block-start: var(--frame-pad);
+    inset-inline-end: var(--frame-pad);
+  }
+  .primary-marker[data-marker='Corner trace'] {
+    padding: var(--frame-pad) 0 0 var(--frame-pad);
+    background: transparent;
+  }
+  > .flex.min-w-0 > div:last-child {
+    gap: 0;
+  }
+  @media (max-width: 540px) {
+    --frame-center: 70px;
+    --frame-inset: 5px;
+    --frame-gap: 5px;
+    padding-block: calc(var(--frame-center) - 30px) 15px;
+  }
+}
+
+/* Pinpoints keeps the selection ring independent of the inner trace. */
+[data-frame='Pinpoints']
+  .portraits
+  [data-slot='card']:has(.primary-marker[data-marker='Corner trace']) {
+  --trace-axis: ellipse 92px 50px at top left;
+  --dot-start: 43%;
+  --dot-end: 96%;
+  .primary-marker::before {
+    content: none;
+  }
+  &::before {
+    mask-image:
+      radial-gradient(
+        var(--trace-axis),
+        transparent var(--dot-start),
+        black var(--dot-end)
+      ),
+      linear-gradient(to bottom, black, transparent 40%, transparent 60%, black);
+    mask-composite: intersect;
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: var(--frame-inset);
+    border-radius: calc(17px - var(--frame-inset));
+    border: 2px solid var(--primary);
+    mask-image: radial-gradient(
+      var(--trace-axis),
+      black 40%,
+      transparent var(--trace-end, 100%)
+    );
+  }
+}
+[data-frame='Pinpoints'][data-trace-fade='true']
+  .portraits
+  [data-slot='card']:has(.primary-marker[data-marker='Corner trace']) {
+  --trace-end: 72%;
+  --dot-start: calc(72% + var(--trace-gap, 8px));
+  --dot-end: calc(105% + var(--trace-gap, 8px));
+}
+
+.portraits .agent-artwork {
+  isolation: isolate;
+  :is(.offline-fragments, .offline-rain, .update-orbit) {
+    z-index: -1;
+  }
+}
+.offline-rain,
+.offline-fragments {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portraits
+    [data-signal='paused']
+    [data-slot='card']:is(
+      :hover,
+      :focus-within,
+      [data-selected],
+      :has(.gallery-menu[data-state='open'])
+    )
+    .offline-fragments {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    i {
+      position: absolute;
+      width: var(--gallery-Disconnected-brickSize, 4px);
+      aspect-ratio: 1;
+      --distance: calc(var(--radius) * var(--brick-spread, 1));
+      left: calc(50% + var(--distance) * cos(var(--angle)));
+      top: calc(50% + var(--distance) * sin(var(--angle)));
+      translate: -50% -50%;
+      background: var(--muted-foreground);
+      animation: brick-fade calc(var(--brick-time, 2300ms) * var(--pace))
+        ease-in-out calc(var(--offset) * 2) infinite;
+    }
+  }
+  .portraits [data-signal='offline'] [data-slot='card'] {
+    .offline-rain {
+      display: block;
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease-out;
+      mask-image: linear-gradient(transparent, black 17% 83%, transparent);
+      --ink: color-mix(
+        in srgb,
+        var(--danger, var(--destructive)) var(--gallery-Offline-rainTint, 65%),
+        var(--muted-foreground)
+      );
+    }
+    .offline-rain i {
+      --size: var(--gallery-Offline-rainSize, 3px);
+      --tail: calc(var(--length) * var(--gallery-Offline-rainLength, 36px));
+      --period: calc(var(--pace) * var(--rain-period, 4400ms));
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: var(--size);
+      translate: -50% 0;
+      opacity: var(--light);
+      animation: offline-rain-fall var(--period) linear
+        calc(var(--phase) * var(--period)) infinite paused;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: var(--tail);
+        background: linear-gradient(
+          to top,
+          color-mix(in srgb, var(--ink) 72%, white) 0 var(--size),
+          var(--ink) calc(var(--size) + 2px),
+          transparent
+        );
+        mask-image: repeating-linear-gradient(
+          to top,
+          black 0 var(--size),
+          transparent var(--size) calc(var(--size) + 2px)
+        );
+      }
+    }
+    &:is(
+        :hover,
+        :focus-within,
+        [data-selected],
+        :has(.gallery-menu[data-state='open'])
+      )
+      .offline-rain {
+      opacity: var(--gallery-Offline-rainBrightness, 76%);
+      i {
+        animation-play-state: running;
+      }
+    }
+  }
+}
+@keyframes offline-rain-fall {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(var(--tail));
+  }
+}
+
+@keyframes brick-fade {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.62;
+  }
+  79% {
+    opacity: 0.19;
+  }
+}
+
+.portraits
+  [data-signal]
+  [data-slot='card']:is(
+    :hover,
+    :focus-within,
+    [data-selected],
+    :has(.gallery-menu[data-state='open'])
+  )
+  .agent-artwork {
+  background: var(--circle-active);
+}

@@ -1,0 +1,137 @@
+name: Console
+on:
+  push:
+    paths:
+      - 'ui/**'
+      - 'extensions/connector/src/signed-inventory.ts'
+      - '.github/workflows/console.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: ui
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  checks-ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [worker-1, worker-2, worker-3, browser, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        package-manager-cache: false
+        node-version: 22
+    - run: corepack enable
+    - run: pnpm install --frozen-lockfile
+    - run: node --experimental-strip-types --test scripts/ci-worker.test.mjs
+      if: matrix.part == 'build'
+    - run: pnpm lint
+      if: matrix.part == 'build'
+    - run: pnpm format:check
+      if: matrix.part == 'build'
+    - name: A disposable Postgres for the real-driver test (ui/worker/pg/hyperdrive.test.ts)
+      if: startsWith(matrix.part, 'worker-')
+      working-directory: .
+      run: |
+        docker rm -f console-ci-pg >/dev/null 2>&1 || true
+        pgpw="$(openssl rand -hex 24)"
+        echo "::add-mask::$pgpw"
+        echo "CONSOLE_PG_TEST_URL=postgres://postgres:${pgpw}@127.0.0.1:55432/postgres" >> "$GITHUB_ENV"
+        docker run -d --rm --name console-ci-pg -e POSTGRES_PASSWORD="$pgpw" \
+          -p 127.0.0.1:55432:5432 \
+          postgres:16.11-bookworm@sha256:a2420e9555e2224583fe84d0bb3f0b967e69354ae3a0be55a9c14e251388c4eb
+        # The image's first start runs on a socket only; TCP answers when it is ready.
+        for _ in $(seq 1 60); do
+          docker exec console-ci-pg pg_isready -q -h 127.0.0.1 -U postgres && exit 0
+          sleep 1
+        done
+        docker logs console-ci-pg | tail -20; exit 1
+    - name: Run both Worker database projects
+      if: startsWith(matrix.part, 'worker-')
+      run: node --experimental-strip-types scripts/ci-worker.mjs
+      env:
+        WORKER_INPUTS: '[]'
+        PART: ${{ matrix.part }}
+    - name: Stop the disposable Postgres
+      if: always() && startsWith(matrix.part, 'worker-')
+      working-directory: .
+      run: docker rm -f console-ci-pg >/dev/null 2>&1 || true
+    - run: pnpm test:browser:install
+      if: matrix.part == 'browser'
+    - run: pnpm test:ui
+      if: matrix.part == 'browser'
+    - run: pnpm test:demo-state
+      if: matrix.part == 'browser'
+    - run: pnpm build
+      if: matrix.part == 'build'
+    - run: pnpm build:worker
+      if: matrix.part == 'build'
+    - name: Keycloak sign-in theme JAR (Java and Maven are on the runner)
+      if: matrix.part == 'build'
+      run: pnpm --filter @arcforgelabs/accounts-theme build:jar
+
+  checks-ui-sign-in:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KC_URL: http://localhost:8089
+      KC_ADMIN_PASSWORD: local-test-only
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        package-manager-cache: false
+        node-version: 22
+    - run: corepack enable
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm --filter @arcforgelabs/accounts-theme build:jar
+    - name: Start pinned Keycloak with the theme, the test realm and a mail catcher
+      run: |
+        image=quay.io/keycloak/keycloak:26.8.1-0@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
+        # Mailpit catches the sign-in emails (password reset) on its own
+        # network with Keycloak; the test reads them on port 8025.
+        docker network create kc
+        docker run -d --name mailpit --network kc -p 127.0.0.1:8025:8025 \
+          axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+        docker run -d --name keycloak --network kc -p 127.0.0.1:8089:8080 -p 127.0.0.1:9000:9000 \
+          -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+          -e KC_BOOTSTRAP_ADMIN_PASSWORD="$KC_ADMIN_PASSWORD" \
+          -v "$PWD/theme/dist_keycloak/arcforge-keycloak-theme.jar:/opt/keycloak/providers/arcforge-keycloak-theme.jar:ro" \
+          -v "$PWD/e2e/realm-arcforge.json:/opt/keycloak/data/import/realm-arcforge.json:ro" \
+          "$image" start-dev --import-realm --health-enabled=true
+        for _ in $(seq 1 90); do
+          curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1 && exit 0
+          sleep 2
+        done
+        docker logs keycloak
+        exit 1
+    # Browser only, as upstream ensure-playwright-chromium does first: the
+    # runner image already has Chromium's system libraries, and an apt refresh
+    # fails the job whenever the Ubuntu mirrors do not resolve.
+    - run: pnpm test:browser:install
+    - run: pnpm test:sign-in --project="$PROJECT"
+      env:
+        PROJECT: ${{ matrix.project }}
+        # Keycloak's own address inside its container, for the provider
+        # test's token and userinfo calls (e2e/identity-providers.spec.ts).
+        KC_BACKCHANNEL_URL: http://localhost:8080
+    - if: failure()
+      run: docker logs keycloak

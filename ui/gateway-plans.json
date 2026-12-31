@@ -1,0 +1,20 @@
+{
+  "team": {
+    "plan": "vx1-g-2c-8g-120s",
+    "cpu": 2,
+    "memoryGiB": 8,
+    "systemGB": 120
+  },
+  "team-plus": {
+    "plan": "vx1-g-4c-16g-240s",
+    "cpu": 4,
+    "memoryGiB": 16,
+    "systemGB": 240
+  },
+  "team-max": {
+    "plan": "vx1-m-4c-32g-240s",
+    "cpu": 4,
+    "memoryGiB": 32,
+    "systemGB": 240
+  }
+}

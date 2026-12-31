@@ -1,0 +1,188 @@
+/* One opaque colour drives the artwork and its controls on every frame.
+   Only the artwork layer draws the rain. */
+@property --agent-artwork-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.agent-artwork {
+  --agent-artwork-surface: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.agent-artwork.artwork-ascii {
+  --agent-artwork-surface: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+.agent-artwork.artwork-illustrated {
+  --agent-artwork-surface: color-mix(
+    in srgb,
+    var(--primary) 2%,
+    color-mix(in srgb, var(--foreground) 6%, var(--card))
+  );
+}
+.row-open {
+  --agent-artwork-surface: var(--card);
+}
+[data-slot='card']:is(
+    :hover,
+    :has(:focus-visible),
+    :has(.gallery-menu[data-state='open']),
+    [data-selected]
+  )
+  .row-open {
+  --agent-artwork-surface: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+[data-slot='card']:is(
+    :hover,
+    :has(:focus-visible),
+    :has(.gallery-menu[data-state='open']),
+    [data-selected]
+  ):has(.artwork-illustrated)
+  :is(.artwork-illustrated, .row-open) {
+  --agent-artwork-surface: color-mix(
+    in srgb,
+    var(--artwork-shell) 21%,
+    color-mix(in srgb, white 6%, var(--card))
+  );
+}
+.agent-artwork,
+.agent-artwork .artwork-control,
+.row-open {
+  background-color: var(--agent-artwork-surface);
+}
+.agent-artwork .artwork-control,
+.row-open {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-artwork .artwork-control {
+    transition-property: color, border-color;
+  }
+  .row-open {
+    transition-property: color, border-color, --agent-artwork-surface;
+    transition-duration: 200ms, 200ms, 140ms;
+  }
+  .artwork-illustrated {
+    transition: --agent-artwork-surface 140ms;
+  }
+}
+
+.dex-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.dex-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dex-rain i {
+  position: absolute;
+  top: 100%;
+  height: 100%;
+  width: 3px;
+  color: color-mix(in srgb, var(--artwork-shell) 78%, white);
+}
+.dex-rain i::before {
+  content: '';
+  display: block;
+  height: var(--trail);
+  background: linear-gradient(white 0 4px, currentColor 5px, transparent);
+  mask-image: repeating-linear-gradient(black 0 4px, transparent 4px 6px);
+}
+.dex-portrait img {
+  border-radius: 50%;
+  transform-origin: 50% 80%;
+}
+@keyframes dex-rise {
+  0%,
+  65% {
+    opacity: var(--brightness);
+  }
+  100% {
+    transform: translateY(var(--rise));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dex-portrait img {
+    transition: translate 0.35s ease-out;
+  }
+  [data-slot='card']:is(
+      :hover,
+      :has(:focus-visible),
+      :has(.gallery-menu[data-state='open']),
+      [data-selected]
+    )
+    .dex-rain
+    i,
+  .dex-stage:is(:hover, :has(:focus-visible)) .dex-rain i {
+    animation: dex-rise var(--duration) steps(var(--steps)) var(--delay)
+      infinite;
+  }
+  [data-slot='card']:is(
+      :hover,
+      :has(:focus-visible),
+      :has(.gallery-menu[data-state='open']),
+      [data-selected]
+    )
+    .dex-portrait
+    img {
+    animation: var(--dex-motion) ease-in-out infinite;
+    translate: var(--dex-shift, 0px) 0;
+  }
+}
+
+.dex-portrait {
+  position: relative;
+  pointer-events: none;
+}
+/* OpenClaw UI lobster-pet motion (MIT). */
+@keyframes lobster-pet-waddle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(2.5deg);
+  }
+  50% {
+    transform: translateY(-6%) rotate(-2.5deg);
+  }
+}
+@keyframes lobster-pet-duck-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-6%) rotate(3deg);
+  }
+}
+@keyframes lobster-pet-cryptid-sway {
+  from {
+    transform: translate(-1.5px, 0.5px) rotate(-0.8deg);
+  }
+  to {
+    transform: translate(1.5px, -0.5px) rotate(0.8deg);
+  }
+}
+@keyframes lobster-pet-balloon-float {
+  from {
+    transform: translateY(-2px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(2px) rotate(1.5deg);
+  }
+}
+@keyframes lobster-pet-breathe {
+  0%,
+  100% {
+    transform: scaleX(var(--lob-face, 1)) scaleY(1);
+  }
+  50% {
+    transform: scaleX(var(--lob-face, 1)) scaleY(0.96);
+  }
+}

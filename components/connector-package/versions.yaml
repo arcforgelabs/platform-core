@@ -1,0 +1,9 @@
+packages:
+  cloudflared:
+    sha256: c805c7c8102190c04dfc16e3b4cc4acc9007d5b19b3afbcd608ea6fed7645a43
+    url: https://pkg.cloudflare.com/cloudflared/pool/main/c/cloudflared/cloudflared_2026.8.2_amd64.deb
+    version: 2026.8.2
+python:
+  ansible-core:
+    sha256: 08886f9f3e23d129aa98a01271c4a47833516e1cb7c737a246788cb474f41222
+    version: 2.21.5

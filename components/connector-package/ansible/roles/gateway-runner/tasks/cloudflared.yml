@@ -1,0 +1,24 @@
+---
+# Package only. No customer role, tunnel configuration, credential or service.
+# The upstream package postinst creates a CLI symlink and package marker only.
+- name: Cache the verified cloudflared package
+  ansible.builtin.get_url:
+    url: "{{ platform_versions.packages.cloudflared.url }}"
+    dest: "/var/cache/apt/archives/cloudflared-{{ platform_versions.packages.cloudflared.version }}-amd64.deb"
+    checksum: "sha256:{{ platform_versions.packages.cloudflared.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install only the reviewed connector package without starting services
+  ansible.builtin.apt:
+    deb: "/var/cache/apt/archives/cloudflared-{{ platform_versions.packages.cloudflared.version }}-amd64.deb"
+    policy_rc_d: 101
+  # get_url does not cache the package in check mode.
+  when: not ansible_check_mode
+
+- name: Hold cloudflared at the reviewed version
+  ansible.builtin.dpkg_selections:
+    name: cloudflared
+    selection: hold
+  when: not ansible_check_mode

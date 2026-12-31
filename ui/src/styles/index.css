@@ -1,0 +1,389 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './theme.css';
+
+/* Arcforge Petch Medium, our own angled face (docs/brand/arcforge-petch),
+   for live numbers only: agent counts, the sidebar live box and the usage
+   total. Chosen on 17 November 2026 over Tiny5 and Geist Pixel,
+   which were too hard to read. SIL Open Font License 1.1; the license is
+   beside the file. Bundled, so font-src 'self' covers it. */
+@font-face {
+  font-family: 'Arcforge Petch';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/ArcforgePetch-Medium.woff2') format('woff2');
+}
+
+@theme {
+  --font-number: 'Arcforge Petch', var(--mono), monospace;
+}
+
+/* Dark follows the theme engine's resolved mode. */
+@custom-variant dark (&:where([data-theme-mode='dark'], [data-theme-mode='dark'] *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  html {
+    @apply overflow-x-hidden;
+  }
+  body {
+    @apply min-h-svh w-full bg-background font-sans text-foreground has-[div[data-variant='inset']]:bg-sidebar;
+    /* Upstream body type: 14px, tight tracking, smooth. */
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    color: var(--text-strong);
+  }
+
+  /* Override Radix scroll locking for sticky headers */
+  body[data-scroll-locked] {
+    overflow: unset !important;
+  }
+
+  /* Cursor pointer for buttons */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* viewport-fit=cover: keep content clear of a notch and the home bar. */
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* Touch screens: every control is at least 44 by 44 pixels, as in the
+     OpenClaw Control UI accessibility checklist. */
+  @media (pointer: coarse) {
+    [data-slot='button'],
+    [data-slot='input'],
+    [data-slot='select-trigger'],
+    [data-slot='tabs-trigger'],
+    [data-slot='sidebar-trigger'],
+    [data-sidebar='menu-button'] {
+      min-height: 44px;
+    }
+    [data-slot='button']:has(> svg:only-child),
+    [data-slot='tabs-trigger']:has(> svg:only-child),
+    [data-slot='sidebar-trigger'] {
+      min-width: 44px;
+    }
+  }
+
+  /* Prevent focus zoom on mobile devices */
+  @media screen and (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 2rem;
+}
+
+@utility no-scrollbar {
+  /* Hide scrollbar for Chrome, Safari and Opera */
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  /* Hide scrollbar for IE, Edge and Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+@utility faded-bottom {
+  @apply after:pointer-events-none after:absolute after:inset-s-0 after:bottom-0 after:hidden after:h-32 after:w-full after:rounded-b-2xl after:bg-[linear-gradient(180deg,transparent_10%,var(--background)_70%)] md:after:block;
+}
+
+/* styles.css */
+.CollapsibleContent {
+  overflow: hidden;
+}
+.CollapsibleContent[data-state='open'] {
+  animation: slideDown 300ms ease-out;
+}
+.CollapsibleContent[data-state='closed'] {
+  animation: slideUp 300ms ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    height: var(--radix-collapsible-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+/* Match the phone header grid on touch screens as well as narrow windows. */
+header [data-slot='sidebar-trigger'] {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* OpenClaw phone rail measurements. Keep the organisation and footer
+   controls outside this rule and preserve the labels in the drawer. */
+[data-mobile='true'] [data-sidebar='content'] [data-sidebar='menu-button'] {
+  height: 36px;
+  min-height: 36px;
+  gap: 10px;
+}
+
+[data-mobile='true']
+  [data-sidebar='content']
+  [data-sidebar='menu-button']
+  > svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+}
+
+/* The phone header pill holds icon buttons only, 40 by 40 pixels, as in the
+   OpenClaw Control UI floating header. Unlayered, so it wins over the button
+   utilities. The label stays as the accessible name. */
+[data-header-actions] :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 0;
+}
+[data-header-actions] :is(a, button):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
+[data-header-actions] :is(a, button) svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+/* The overall status dot (sidebar-live.tsx): a quiet pulse, as the
+   Blacksmith console. The dot darkens a little and a thin ring grows and
+   fades. */
+@keyframes status-dot {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(0.75);
+  }
+}
+@keyframes status-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.status-pulse {
+  animation: status-dot 2.4s ease-in-out infinite;
+}
+.status-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  animation: status-ring 2.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-pulse,
+  .status-pulse::after {
+    animation: none;
+  }
+}
+
+/* The pulse begins at full intensity so it follows the rise smoothly. */
+@keyframes beat {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  65% {
+    opacity: 0.25;
+  }
+}
+
+/* Home Activity: a one-shot highlight and a separate scrolling log. */
+@keyframes activity-glyph-pulse {
+  40% {
+    fill: var(--primary);
+  }
+}
+
+@keyframes activity-log {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.drawer-rail [data-sidebar='header'],
+.drawer-rail [data-sidebar='group'] {
+  padding: 0;
+}
+.drawer-rail [data-sidebar='content'] {
+  width: 100%;
+  align-items: center;
+  padding-block: 4px 12px;
+}
+.drawer-rail [data-sidebar='menu-button'] {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+}
+.drawer-rail
+  [data-sidebar='menu-button']
+  > span:not([aria-hidden]):not(.absolute),
+.drawer-rail [aria-haspopup='menu'] > svg.lucide-chevrons-up-down {
+  display: none;
+}
+.drawer-rail [data-sidebar='header'] button > svg {
+  display: none;
+}
+.drawer-rail [data-sidebar='header'] button > span:first-child {
+  display: flex;
+}
+
+.drawer-rail [data-sidebar='menu-item'] {
+  display: flex;
+  justify-content: center;
+}
+.drawer-rail [data-sidebar='menu-button'] > i {
+  top: 3px;
+  inset-inline-end: 3px;
+  translate: none;
+}
+.drawer-rail [data-sidebar='menu-button'] > svg {
+  margin: 0;
+}
+.drawer-rail [data-sidebar='content'] {
+  overflow-x: hidden;
+}
+/* Desktop sections share an edge with the workspace, including on hover.
+   The drawer lives in a portal and never changes the workspace corners. */
+[data-slot='sidebar-wrapper'] > #section-panel,
+.section-surface {
+  background: color-mix(in srgb, var(--bg) 70%, var(--bg-elevated) 30%);
+}
+[data-slot='sidebar-wrapper'] > #section-panel {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 4.5%, transparent);
+}
+#section-panel + [data-slot='sidebar-inset'] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.section-panel-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  z-index: 20;
+  width: var(--resize-handle-size);
+  touch-action: none;
+  cursor: col-resize;
+  user-select: none;
+  outline: none;
+}
+.section-panel-resizer:is(:hover, :active, :focus-visible)::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--resize-handle-active-line-size);
+  background: var(--resize-handle-active-color);
+}
+.section-panel-resizer:focus-visible::before {
+  background: var(--ring);
+}
+
+[data-mobile='true'] #section-panel {
+  background: var(--card);
+}
+
+/* A single breakpoint decision in the shell controls the page heading and gutters. */
+[data-slot='sidebar-inset']:has(> [data-phone-header]) .console-page-title {
+  @apply sr-only;
+}
+[data-tablet-header] ~ main[data-layout='auto'],
+[data-tablet-header] ~ main#content,
+[data-tablet-header] + div:has(> h1) {
+  padding: 18px 36px 24px;
+}
+[data-tablet-header] ~ main > aside[aria-label='Requests'],
+[data-tablet-header] ~ main > div > aside[aria-label='Requests'] {
+  padding-inline: 36px;
+}
+.console-page-title,
+[data-tablet-header] ~ main h1,
+[data-tablet-header] + div > h1 {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+[data-tablet-header] ~ main[data-layout='auto'] > div > div:has(> div h1) {
+  margin-bottom: 24px;
+}
+
+@keyframes console-loading {
+  from {
+    background-position: 180% 0;
+  }
+  to {
+    background-position: -80% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='skeleton'] {
+    background-image: linear-gradient(
+      105deg,
+      transparent 34%,
+      color-mix(in srgb, var(--foreground) 9%, transparent) 50%,
+      transparent 66%
+    );
+    background-size: 220% 100%;
+    animation: console-loading 1.65s ease-in-out infinite;
+  }
+}

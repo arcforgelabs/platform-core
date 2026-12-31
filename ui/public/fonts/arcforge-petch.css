@@ -1,0 +1,87 @@
+/*
+ * Self-hosted webfaces for Arcforge Petch, the Arc Forge word-mark face.
+ * SIL Open Font License 1.1. A Modified Version of Chakra Petch: the angled
+ * corners are re-cut from 45 to 57 degrees to match the F bars of the logo.
+ * License text beside the files; source and build in docs/brand/arcforge-petch/.
+ * Gateway-hosted for font-src 'self', offline/LAN use, and no third-party requests.
+ */
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("arcforge-petch-light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: italic;
+  font-weight: 300;
+  font-display: swap;
+  src: url("arcforge-petch-light-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("arcforge-petch-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("arcforge-petch-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("arcforge-petch-medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("arcforge-petch-medium-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("arcforge-petch-semibold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url("arcforge-petch-semibold-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("arcforge-petch-bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arcforge Petch";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("arcforge-petch-bold-italic.woff2") format("woff2");
+}
