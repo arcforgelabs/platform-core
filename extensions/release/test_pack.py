@@ -21,6 +21,10 @@ class Updates(unittest.TestCase):
     def test_confirm_public_release(self):
         workflow = (pack.ROOT / ".github/workflows/clawhub.yml").read_text()
         self.assertNotIn("--wait", workflow)
+        submit, confirm_step = workflow.split("      - name: Confirm the public ClawHub archive")
+        self.assertIn("if: github.run_attempt == '1'", submit.split("      - name: Submit")[-1])
+        self.assertLess(submit.index("--preflight"), submit.index("clawhub package publish"))
+        self.assertIn("confirm.py", confirm_step)
         self.assertIn("extensions/release/confirm.py", workflow)
         url = "https://clawhub.ai/api/v1/packages/%40arcforgelabs%2Fmodel-notes/versions/1.2.3"
         proof = dict(sourceRepo=pack.REPO, sourceCommit="commit", sourcePath="extensions/model-instructions")

@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from pack import PLUGINS, REPO, require, version
+from pack import PLUGINS, REPO, check_update, require, version
 
 
 def confirm(plugin, candidate, sha, commit, run_id, timeout=1800):
@@ -42,4 +42,9 @@ def confirm(plugin, candidate, sha, commit, run_id, timeout=1800):
 
 
 if __name__ == "__main__":
-    confirm(*sys.argv[1:])
+    if sys.argv[1] == "--preflight":
+        plugin, candidate = sys.argv[2:]
+        suffix, runtime = PLUGINS[plugin]
+        check_update("@arcforgelabs/" + suffix, runtime, candidate)
+    else:
+        confirm(*sys.argv[1:])

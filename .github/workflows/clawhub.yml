@@ -105,12 +105,15 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/pack/*.tgz
       - name: Submit this ClawPack once
+        if: github.run_attempt == '1'
         env:
+          VERSION: ${{ needs.pack.outputs.version }}
           PLUGIN: ${{ inputs.plugin }}
           NOTES: ${{ inputs.changelog }}
           CLAWHUB_CONFIG_PATH: ${{ runner.temp }}/empty-clawhub-config.json
         run: |
           test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          python3 extensions/release/confirm.py --preflight "$PLUGIN" "$VERSION"
           extensions/release/node_modules/.bin/clawhub package publish "$RUNNER_TEMP"/pack/*.tgz \
             --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
             --source-ref "$GITHUB_REF" --source-path "extensions/$PLUGIN" --changelog "$NOTES" \
