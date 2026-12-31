@@ -26,7 +26,7 @@
     "typebox": "^1.4.6"
   },
   "devDependencies": {
-    "openclaw": "2026.11.10-beta.1",
+    "openclaw": "2026.12.24",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
@@ -40,8 +40,8 @@
       "minGatewayVersion": "2026.9.3"
     },
     "build": {
-      "openclawVersion": "2026.11.10-beta.1",
-      "pluginSdkVersion": "2026.11.10-beta.1"
+      "openclawVersion": "2026.12.24",
+      "pluginSdkVersion": "2026.12.24"
     }
   },
   "license": "MIT",

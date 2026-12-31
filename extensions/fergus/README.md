@@ -91,8 +91,8 @@ Run `npm ci`, `npm test`, and `npm run build`. Use the shared Platform
 ClawHub release workflow. Keep the package ID and tool names stable; prove live
 authentication with `fergus_status`, never a customer write.
 
-The development host/SDK is pinned to the tested OpenClaw `2026.12.1`; this
-is build provenance, not a compatibility ceiling. `npm run build` reads the
+The development host and SDK use the exact OpenClaw version in
+[`devDependencies`](package.json). `npm run build` reads the
 installed host's package metadata and SDK types export, checks the exact pin
 and declared build versions, then compiles without `PLATFORM_DENY_KEY`. It
 writes `lib/build-receipt.json` with the source commit, input/output SHA-256s,

@@ -23,7 +23,7 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "vitest": "^5.1.0",
-    "openclaw": "2026.12.1"
+    "openclaw": "2026.12.24"
   },
   "openclaw": {
     "extensions": [
@@ -34,8 +34,8 @@
       "minGatewayVersion": "2026.9.3"
     },
     "build": {
-      "openclawVersion": "2026.12.1",
-      "pluginSdkVersion": "2026.12.1"
+      "openclawVersion": "2026.12.24",
+      "pluginSdkVersion": "2026.12.24"
     }
   },
   "description": "Community Fergus trades job-management integration for OpenClaw, with bundled CLI and skill. Not affiliated with Fergus.",
