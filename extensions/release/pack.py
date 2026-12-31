@@ -56,6 +56,12 @@ def check_update(name, runtime, candidate):
     latest = listing["latestVersion"]
     require(listing["tags"]["latest"] == latest and version(candidate) > version(latest),
             f"Choose a newer version than {latest}")
+    state_url = f"{url}/versions/{candidate}/publication"
+    with urllib.request.urlopen(state_url, timeout=30) as response:
+        require(response.geturl() == state_url, "Unexpected registry redirect")
+        state = json.load(response)
+    require(state == dict(name=name, version=candidate, state="absent"),
+            "Version already submitted. Check ClawHub before retrying.")
 
 
 def stage(src, dest, commit):
