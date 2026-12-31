@@ -12,6 +12,7 @@ import path from 'node:path'
 import { beforeAll, expect, it } from 'vitest'
 import { walletSchema } from '../billing/dev-wallet'
 import { toPostgres } from '../db'
+import { installation } from '../installation'
 import { testPools, type TestPools } from './test-pool'
 
 const root = path.join(import.meta.dirname, '..')
@@ -24,8 +25,14 @@ function sources(dir: string): string[] {
   })
 }
 
+const identifiers = Object.entries(installation).map(([key, value]) => ({
+  token: '${installation.' + key + '}',
+  value,
+}))
+
 // The string literal right after ".prepare(", or null for a template with
-// ${...} parts (those are listed and counted below).
+// runtime expressions. Resolve only the validated build-time identifiers
+// so Postgres still checks those queries in every installation.
 function statements(text: string): { sql: string | null; at: number }[] {
   const out: { sql: string | null; at: number }[] = []
   const re = /\.prepare\(\s*/g
@@ -37,9 +44,14 @@ function statements(text: string): { sql: string | null; at: number }[] {
     let dynamic = false
     for (i++; i < text.length && text[i] !== q; i++) {
       if (text[i] === '\\') sql += text[++i]
-      else if (q === '`' && text[i] === '$' && text[i + 1] === '{')
-        dynamic = true
-      else sql += text[i]
+      else if (q === '`' && text[i] === '$' && text[i + 1] === '{') {
+        const fixed = identifiers.find(({ token }) => text.startsWith(token, i))
+        if (!fixed) dynamic = true
+        else {
+          sql += fixed.value
+          i += fixed.token.length - 1
+        }
+      } else sql += text[i]
     }
     out.push({ sql: dynamic ? null : sql, at: m.index })
   }

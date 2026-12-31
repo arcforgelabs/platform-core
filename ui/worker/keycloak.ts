@@ -1,3 +1,5 @@
+import { installation } from './installation'
+
 // Customer accounts in Keycloak (platform#821). An account is an
 // Organization: alias = account ID. Roles are the Organization's own groups
 // /owners and /admins; a box's user list is /boxes/<box id>/operate and
@@ -221,7 +223,7 @@ export function directoryFrom(
 
 // Arc Forge's own account (platform-customer-gateway STAFF_ACCOUNT): its
 // boxes admit only the people on their lists, never every member.
-const ARC_FORGE_ACCOUNT = 'cz9x90'
+const ARC_FORGE_ACCOUNT = installation.staffAccount
 
 export class KeycloakDirectory implements AccountsDirectory {
   private token: { value: string; until: number } | null = null

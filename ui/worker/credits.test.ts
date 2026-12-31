@@ -19,13 +19,14 @@ import {
   ensureContract,
   linkExistingContract,
 } from './credits'
+import { installation } from './installation'
 
 // The real Worker, a real D1, and the Stripe and Metronome wire boundary.
 const origin = 'https://console.example'
 const secret = 'whsec_synthetic'
 const RATE_CARD = '11111111-1111-4111-8111-111111111111'
 const PRODUCT = '22222222-2222-4222-8222-222222222222'
-const AUD = '00000000-0000-4000-8000-000000000001'
+const AUD = installation.sandboxCreditType
 const TOPUP = '0b0e7d3c-1111-4222-8333-444455556666'
 let mf: Miniflare
 let options: { workers: LegacyWorkerOptions[] }

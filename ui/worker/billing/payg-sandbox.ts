@@ -4,6 +4,7 @@
 import Stripe from 'stripe'
 import { addCommit } from '../credits'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import { readSandboxProviders } from './credit-sandbox'
 import { signedBody } from './receiver'
 
@@ -25,9 +26,9 @@ type Row = Parameters<typeof addCommit>[3] & {
 }
 const sku = 'payg-sandbox-20'
 const config = {
-  rate_card_id: '00000000-0000-4000-8000-000000000003',
-  credit_product_id: '00000000-0000-4000-8000-000000000002',
-  credit_type_id: '00000000-0000-4000-8000-000000000001',
+  rate_card_id: installation.sandboxRateCard,
+  credit_product_id: installation.sandboxCreditProduct,
+  credit_type_id: installation.sandboxCreditType,
 }
 function check(value: unknown): asserts value {
   if (!value) throw Error('Prepaid sandbox unavailable')

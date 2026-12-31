@@ -2,6 +2,7 @@ import { auditIn } from '../audit'
 import { authorizeBox, HttpError } from '../authz'
 import { parseClaws } from '../claws'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import type { AccountsDirectory } from '../keycloak'
 import { claim, current, diagnostics, record, type Job } from '../reef-rpc'
 import { SUPPORT_GROUP } from '../staff'
@@ -17,7 +18,7 @@ const reasons = new Set([
   'call_timeout',
   'setup_failed',
 ])
-const box = 'cz9x94'
+const box = installation.diagnosticsBox
 const scope = { account: box, box }
 const hidden = () => json({ error: 'not found' }, 404)
 const refused = () =>
@@ -67,7 +68,10 @@ async function grant(db: ConsoleDb) {
 }
 
 export const handleReef: Route = async (request, ctx) => {
-  if (ctx.url.pathname !== '/api/claws/cz9x94/diagnostics') return null
+  if (
+    ctx.url.pathname !== `/api/claws/${installation.diagnosticsBox}/diagnostics`
+  )
+    return null
   return reefRequest(request, ctx)
 }
 
@@ -193,7 +197,9 @@ export async function reefRequest(
       : request.method === 'PUT'
         ? 'support.diagnostics.open'
         : 'support.diagnostics.end',
-    chat ? 'cz9x94/chat/' + String(body.chatMessage) : box
+    chat
+      ? `${installation.diagnosticsBox}/chat/` + String(body.chatMessage)
+      : box
   )
   return json({ ok: true })
 }

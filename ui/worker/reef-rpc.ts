@@ -1,3 +1,5 @@
+import { installation } from './installation'
+
 // Server-side Console adapter. IDs must come from verified context.
 // The runner rechecks live membership, owner and grant before reading or releasing.
 type Statement = {
@@ -7,7 +9,7 @@ type Statement = {
 }
 type Db = { prepare(sql: string): Statement }
 const action = 'support.channels.status'
-const box = 'cz9x94'
+const box = installation.diagnosticsBox
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 type Scope = { account: string; box: string }
 export type Job = Scope & {

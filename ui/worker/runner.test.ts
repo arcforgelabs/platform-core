@@ -11,6 +11,7 @@ import {
   vi,
 } from 'vitest'
 import { AccessError, verifyService } from './access'
+import { installation } from './installation'
 import { handleRunner, type RunnerEnv } from './runner'
 
 const ORIGIN = 'https://platform.example'
@@ -123,7 +124,7 @@ const call = (
   return handleRunner(new Request(`${ORIGIN}${path}`, init), e, { verify })
 }
 
-describe('historical cz9x90 support receipt', () => {
+describe(`historical ${installation.staffAccount} support receipt`, () => {
   const path = '/api/runner/support-receipt-1534'
   const first = Date.parse('2026-11-19T00:00:00Z')
   const last = Date.parse('2026-11-19T11:59:07.999Z')
@@ -131,8 +132,8 @@ describe('historical cz9x90 support receipt', () => {
   async function seed(
     id: string,
     at: number,
-    account = 'cz9x90',
-    box = 'cz9x90',
+    account = installation.staffAccount,
+    box = installation.staffAccount,
     kind = 'support',
     action = 'support.grant',
     auditAt = at
@@ -160,7 +161,7 @@ describe('historical cz9x90 support receipt', () => {
       lookup: 'matched',
       request: {
         request_id: ORDER,
-        box_id: 'cz9x90',
+        box_id: installation.staffAccount,
         kind: 'support',
         state: 'done',
         requested_at: last,
@@ -178,11 +179,16 @@ describe('historical cz9x90 support receipt', () => {
   })
 
   it.each([
-    [first - 1, 'cz9x90', 'cz9x90', 'support'],
-    [last + 1, 'cz9x90', 'cz9x90', 'support'],
-    [first, 'cqrs00', 'cz9x90', 'support'],
-    [first, 'cz9x90', 'cqrs00', 'support'],
-    [first, 'cz9x90', 'cz9x90', 'now'],
+    [
+      first - 1,
+      installation.staffAccount,
+      installation.staffAccount,
+      'support',
+    ],
+    [last + 1, installation.staffAccount, installation.staffAccount, 'support'],
+    [first, 'cqrs00', installation.staffAccount, 'support'],
+    [first, installation.staffAccount, 'cqrs00', 'support'],
+    [first, installation.staffAccount, installation.staffAccount, 'now'],
   ])(
     'refuses a row outside the fixed scope (%s %s %s %s)',
     async (at, account, box, kind) => {
@@ -206,12 +212,19 @@ describe('historical cz9x90 support receipt', () => {
   })
 
   it('refuses an end event, a time mismatch, and colliding audit evidence', async () => {
-    await seed(ORDER, first, 'cz9x90', 'cz9x90', 'support', 'support.end')
+    await seed(
+      ORDER,
+      first,
+      installation.staffAccount,
+      installation.staffAccount,
+      'support',
+      'support.end'
+    )
     await seed(
       UNPAID,
       last,
-      'cz9x90',
-      'cz9x90',
+      installation.staffAccount,
+      installation.staffAccount,
       'support',
       'support.grant',
       last - 1
@@ -224,7 +237,7 @@ describe('historical cz9x90 support receipt', () => {
     await db
       .prepare(
         `INSERT INTO account_audit (account_id, actor_uid, action, target, at)
-        VALUES ('cz9x90', ?, 'support.grant', 'cz9x90', ?)`
+        VALUES ('${installation.staffAccount}', ?, 'support.grant', '${installation.staffAccount}', ?)`
       )
       .bind(BUYER, first)
       .run()
@@ -239,7 +252,9 @@ describe('historical cz9x90 support receipt', () => {
         expect((await call(p, method)).status).toBe(405)
       }
     }
-    expect((await call(`${path}?box=cz9x90`)).status).toBe(400)
+    expect(
+      (await call(`${path}?box=${installation.staffAccount}`)).status
+    ).toBe(400)
     expect((await call(`${path}/not-a-uuid`)).status).toBe(404)
     const reject = async () => {
       throw new AccessError('bad runner identity')
@@ -646,13 +661,13 @@ it('keeps a prepaid review pending for 30 full days and acknowledges only the du
   const removed = Date.now() - 30 * 86400000
   await db
     .prepare(
-      "INSERT INTO checkout_orders(id, capability_hash, sku, price_id, created_at, origin,account_id,created_by,agent_name,paid_at,request_livemode) VALUES (?, 'h', 'personal','price_1',1,'prepaid-sandbox','cz9x93',?,'Trial',100,0)"
+      `INSERT INTO checkout_orders(id, capability_hash, sku, price_id, created_at, origin,account_id,created_by,agent_name,paid_at,request_livemode) VALUES (?, 'h', 'personal','price_1',1,'prepaid-sandbox','${installation.trialAccount}',?,'Trial',100,0)`
     )
     .bind(trial, BUYER)
     .run()
   await db
     .prepare(
-      "INSERT INTO box_removals(id,account_id,box_id,order_id,state,stage,requested_by,requested_at,updated_at) VALUES (?,'cz9x93','b4x9tz',?,'removed',8,?,1,?)"
+      `INSERT INTO box_removals(id,account_id,box_id,order_id,state,stage,requested_by,requested_at,updated_at) VALUES (?,'${installation.trialAccount}','b4x9tz',?,'removed',8,?,1,?)`
     )
     .bind(rid, trial, BUYER, removed)
     .run()
@@ -674,7 +689,7 @@ it('keeps a prepaid review pending for 30 full days and acknowledges only the du
     expect(await reviews()).toEqual([
       {
         removal_id: rid,
-        account_id: 'cz9x93',
+        account_id: installation.trialAccount,
         box_id: 'b4x9tz',
         order_id: trial,
         removed_at: removed,
@@ -699,7 +714,7 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
   const candidate = 'a'.repeat(40)
   const expires = Date.now() + 3000000
   const pin = {
-    account: 'cz9x93',
+    account: installation.trialAccount,
     uid: BUYER,
     order: id,
     price: 'price_1',
@@ -719,12 +734,12 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
   const data = {
     order: {
       order_id: id,
-      account_id: 'cz9x93',
+      account_id: installation.trialAccount,
       buyer_uid: BUYER,
       livemode: false,
       sku: 'personal',
     },
-    box: 'cz9x93',
+    box: installation.trialAccount,
     build: 'standard',
     stage: 4,
     cut: candidate,
@@ -748,7 +763,7 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
   await db
     .prepare(
       `INSERT INTO checkout_orders(id,capability_hash,sku,price_id,created_at,origin,account_id,created_by,agent_name,paid_at,request_livemode,selection)
-    VALUES (?,'h','personal','price_1',1,'prepaid-sandbox','cz9x93',?,'Trial',?,0,?)`
+    VALUES (?,'h','personal','price_1',1,'prepaid-sandbox','${installation.trialAccount}',?,'Trial',?,0,?)`
     )
     .bind(
       id,
@@ -767,7 +782,7 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
     .run()
   await db
     .prepare(
-      "INSERT INTO runner_orders(order_id,state,stage,box_id,updated_at,progress) VALUES(?,'building',3,'cz9x93',?,?)"
+      `INSERT INTO runner_orders(order_id,state,stage,box_id,updated_at,progress) VALUES(?,'building',3,'${installation.trialAccount}',?,?)`
     )
     .bind(id, Date.now(), previous)
     .run()
@@ -786,7 +801,13 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
       await call(
         claim,
         'POST',
-        { previous, next: next.replace('cz9x93', 'cz9x90') },
+        {
+          previous,
+          next: next.replace(
+            installation.trialAccount,
+            installation.staffAccount
+          ),
+        },
         trial
       )
     ).status
@@ -801,7 +822,7 @@ it('fences one failed Target 2 dispatch against replay, progress and late assign
       await call(endpoint, 'POST', {
         state: 'built',
         stage: 9,
-        box_id: 'cz9x93',
+        box_id: installation.trialAccount,
       })
     ).status
   ).toBe(409)
@@ -817,7 +838,7 @@ it('queues the same expired Target 2 box once and keeps the service actor distin
   const expires = Date.now() - 1000
   const candidate = 'a'.repeat(40)
   const pin = {
-    account: 'cz9x93',
+    account: installation.trialAccount,
     uid: BUYER,
     order,
     price: 'price_1',
@@ -837,7 +858,7 @@ it('queues the same expired Target 2 box once and keeps the service actor distin
   })
   await db
     .prepare(
-      "INSERT INTO checkout_orders(id, capability_hash, sku, price_id, created_at, origin,account_id,created_by,agent_name,paid_at,request_livemode,selection) VALUES (?, 'h', 'personal','price_1',1,'prepaid-sandbox','cz9x93',?,'Trial',?,0,?)"
+      `INSERT INTO checkout_orders(id, capability_hash, sku, price_id, created_at, origin,account_id,created_by,agent_name,paid_at,request_livemode,selection) VALUES (?, 'h', 'personal','price_1',1,'prepaid-sandbox','${installation.trialAccount}',?,'Trial',?,0,?)`
     )
     .bind(
       order,

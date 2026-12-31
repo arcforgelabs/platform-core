@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutsideSubscription } from '../checkout'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 import { claimAdoptedOrders } from './adoptions'
 
@@ -15,7 +16,7 @@ vi.mock('../checkout', async (original) => ({
   readSubscription: async () => sub,
 }))
 
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const ME = '154503e8-c46d-48e2-80f3-a6e05ee4278b'
 const ORIGIN = 'https://console.example'
 const OWNER = '22222222-2222-4222-8222-222222222222'

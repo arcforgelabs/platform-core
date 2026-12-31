@@ -1,5 +1,6 @@
 import { devCreditData, type DataEnv } from '../data'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import { json } from '../routes/context'
 import { wallet } from './dev-wallet'
 
@@ -112,7 +113,7 @@ const state = (row: Row) =>
 function receipt(q: Quote, row: Row) {
   return json({ order_id: q.order_id, quote_id: q.quote_id, state: state(row) })
 }
-export const devAccount = 'cz9x92'
+export const devAccount = installation.devAccount
 export function devCredit(env: DataEnv) {
   const db = devCreditData(env)
   if (!db || !env.DEV_CREDIT_SETTINGS) return

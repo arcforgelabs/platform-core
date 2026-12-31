@@ -62,6 +62,7 @@ import {
   type InventoryServices,
 } from './gateways/inventory-access'
 import { withPrimary, replacePrimary } from './home-agent'
+import { installation } from './installation'
 import {
   ConflictError,
   KeycloakError,
@@ -545,7 +546,7 @@ async function routeApi(
         ? { slug: env.SUPPORT_DRAFT_PORTAL, locale: env.SUPPORT_DRAFT_LOCALE }
         : undefined,
     staffAccount: env.STAFF_ACCOUNT_ID || undefined,
-    reefDiagnostics: env.REEF_DIAGNOSTICS === 'cz9x94',
+    reefDiagnostics: env.REEF_DIAGNOSTICS === installation.diagnosticsBox,
     removalsOpen: signInOn(env) && env.BOX_REMOVALS === 'on',
     consoleSignIn: signInOn(env),
     resizeSizes: env.BOX_SIZES,
@@ -915,7 +916,7 @@ const worker = {
               : url.pathname.startsWith('/api/runner/')
                 ? await handleRunner(request, env, {
                     reef:
-                      env.REEF_DIAGNOSTICS === 'cz9x94'
+                      env.REEF_DIAGNOSTICS === installation.diagnosticsBox
                         ? (db) =>
                             runnerReef(
                               request,

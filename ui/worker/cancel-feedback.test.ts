@@ -8,10 +8,11 @@ import {
   CANCEL_REASONS,
 } from './cancel-feedback'
 import { handleApi, type Env } from './index'
+import { installation } from './installation'
 import type { AccountsDirectory, Role } from './keycloak'
 
 // A real D1 (Miniflare) with the order and cancel tables.
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const ORIGIN = 'https://console.example'
 let mf: Miniflare
 let db: D1Database

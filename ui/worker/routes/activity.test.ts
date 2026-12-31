@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { handleApi, type Env } from '../index'
+import { installation } from '../installation'
 import type { AccountsDirectory, Role } from '../keycloak'
 
 // The customer's Activity list names Arc Forge staff as "Arc Forge support".
-const STAFF = 'cz9x90'
+const STAFF = installation.staffAccount
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const USER = '22222222-2222-4222-8222-222222222222'
 const SAM = '33333333-3333-4333-8333-333333333333'

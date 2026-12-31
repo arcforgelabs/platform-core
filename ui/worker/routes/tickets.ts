@@ -36,6 +36,7 @@ import {
 } from '../chatwoot-recovery'
 import { parseClaws } from '../claws'
 import type { ConsoleDb } from '../db'
+import { installation } from '../installation'
 import { invitation } from '../reef-chat'
 import { authorizeStaff } from '../staff'
 import {
@@ -874,7 +875,7 @@ export async function checkChatRequest(
         `SELECT m.ticket_id,m.chatwoot_message_id,m.body,m.at,m.author_uid
  FROM support_messages m JOIN support_tickets t ON t.id=m.ticket_id
  WHERE m.id=? AND m.author_kind='staff' AND m.chatwoot_message_id IS NOT NULL
- AND t.account_id='cz9x94' AND t.box_id='cz9x94' AND t.source='console' AND t.origin_box IS NULL
+ AND t.account_id='${installation.diagnosticsBox}' AND t.box_id='${installation.diagnosticsBox}' AND t.source='console' AND t.origin_box IS NULL
  AND t.state<>'closed' AND t.opened_by=?
  AND NOT EXISTS (SELECT 1 FROM support_messages n WHERE n.ticket_id=m.ticket_id AND (n.at,n.id)>(m.at,m.id))`
       )
@@ -918,7 +919,7 @@ export async function checkChatRequest(
     ...ref,
     contactId: link.contact_id,
     expectedIdentifier: await platformContactIdentifier(
-      'cz9x94',
+      installation.diagnosticsBox,
       ctx.identity.uid!
     ),
   })
