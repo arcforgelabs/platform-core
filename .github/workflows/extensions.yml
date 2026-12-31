@@ -31,8 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: review and field work
-            plugins: artifact-review fergus deputy field
+          - group: review and Fergus
+            plugins: artifact-review fergus
           - group: accounts and support
             plugins: connector flow hubspot
           - group: desktop and tools
