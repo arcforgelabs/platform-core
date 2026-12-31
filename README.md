@@ -7,7 +7,7 @@ For example, you can let an agent look up a customer and ask you before it makes
 ## What you can try here
 
 - [Console](ui/) lets you sign in, find your agents and manage your team.
-- [Plugins](extensions/) connect your agent to tools such as Deputy, HubSpot and Bitwarden.
+- [Plugins](extensions/) connect your agent to tools such as Fergus, HubSpot and Bitwarden.
 - [Gateway setup](components/gateway-setup/) checks that updates keep your settings.
 - [Gateway behavior](components/gateway-checks/) checks how agents use chat history and storage.
 - [Linux desktop](components/openclaw-linux-desktop/) builds the Ubuntu app and checks that you can switch between connections.

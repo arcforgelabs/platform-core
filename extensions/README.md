@@ -9,3 +9,12 @@ npm ci --no-audit --no-fund
 npm test
 npm run build --if-present
 ~~~
+
+## Plugin support
+
+Field is retired. Its last source is available in [Git history](https://github.com/arcforgelabs/platform-core/tree/1f2eb8c281ab1912d589f693f5b6908c40797a56/extensions/field).
+
+Deputy is dormant. We keep its source and lockfile for future use and leave it
+out of routine builds. Before reactivating it, update its dependencies, review
+the remaining Dependabot alerts, run the commands above and restore Deputy
+to the plugin workflow. Require a passing build before publishing a package.
