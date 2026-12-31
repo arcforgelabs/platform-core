@@ -54,16 +54,13 @@ Access. Store it once with `xero auth configure-app --client-id <id> --redirect-
 
 Xero's documented OAuth flow does not provide a developer-app allowlist of email addresses. The connector therefore applies an operator-owned, deny-by-default gate after the code exchange and before it stores tokens or fetches/selects tenant connections. It requires the Xero OIDC id_token (from the existing openid email scopes) to contain the expected Xero issuer, this client ID, a live expiry, and an email present in the local allowlist. The RS256 signature is verified against Xero's HTTPS OIDC JWKS endpoint with a one-hour in-memory cache; unknown key IDs trigger one rotation refresh, and key fetch/parse/signature failures fail closed.
 
-Create the allowlist on each OAuth host; it is intentionally not packaged in the public plugin:
+Follow the [approved-user setup](install.md#approved-user-gate) on each
+computer that handles sign-in. Keep the list private. Removing an address
+blocks that user from signing in or using an existing connection.
 
-    mkdir -p ~/.config/arc-forge-tools/xero
-    chmod 700 ~/.config/arc-forge-tools/xero
-    printf '%s\n' approved@example.com > ~/.config/arc-forge-tools/xero/approved-emails.txt
-    chmod 600 ~/.config/arc-forge-tools/xero/approved-emails.txt
-
-Use ARC_FORGE_XERO_APPROVED_EMAILS_FILE=/absolute/path/approved-emails.txt to select another operator-owned file. Use one email per line; blank lines and # comments are ignored. Missing, empty, malformed, or revoked entries deny OAuth and existing token/tenant use.
-
-This is a plugin-side control, not a Xero-side restriction. Xero may create a connection during consent/code exchange before the plugin can reject the identity, so this cannot honestly guarantee zero quota consumption by rejected users. Official Xero app review/certification or any future Xero-supported app-user restriction remains the stronger control.
+The connector checks the list after Xero processes consent. Xero may
+count a connection even if the connector later rejects it. Only Xero can
+enforce restrictions before that point.
 
 ## Token Handling
 

@@ -25,13 +25,28 @@ No browser automation dependency is required for the core MCP.
 
 ## Approved-user gate
 
-Before any OAuth login, create the operator-owned allowlist on the host:
+The operator keeps a private list of people who can sign in. Set it up
+on each computer that handles Xero sign-in. Keep the list out of the plugin
+and the public repository.
 
+1. Create the folder and file, or keep the ones you already use.
+
+    ```sh
     mkdir -p ~/.config/arc-forge-tools/xero
-    printf '%s\n' approved@example.com > ~/.config/arc-forge-tools/xero/approved-emails.txt
+    chmod 700 ~/.config/arc-forge-tools/xero
+    touch ~/.config/arc-forge-tools/xero/approved-emails.txt
     chmod 600 ~/.config/arc-forge-tools/xero/approved-emails.txt
+    ```
 
-Set ARC_FORGE_XERO_APPROVED_EMAILS_FILE for a different absolute path. The file is not part of the public package. Login, refresh, token issuance, and tenant selection fail closed when the file is missing, empty, malformed, or does not contain the Xero OIDC email.
+2. Open `approved-emails.txt` in a text editor. Enter one approved Xero
+   sign-in email per line. Keep the other approved addresses.
+3. Save the file before signing in. Empty lines and lines starting with
+   `#` are ignored.
+
+For a different file, set `ARC_FORGE_XERO_APPROVED_EMAILS_FILE` to its full
+path. If the list is missing, empty or invalid, the connector blocks
+sign-in, token creation, refresh and organisation selection. It also blocks
+these actions if the email from Xero is missing from the list.
 
 ## First Run
 
@@ -268,20 +283,16 @@ with an `mcp.servers.xero` override. That brings back one chain per session.
 
 ## Codex Plugin Package
 
-The repo-local Codex plugin package lives at:
-
-```text
-extensions/xero
-```
-
-Validate the plugin manifest with:
+The Codex plugin in `extensions/xero` uses the same local MCP wrapper as
+the connector. From the repository root, check the manifest's JSON syntax
+with this command.
 
 ```bash
-python3 /dev/null/no-validator extensions/xero
+python3 -m json.tool extensions/xero/.codex-plugin/plugin.json > /dev/null
 ```
 
-The plugin references the same local MCP wrapper and does not copy connector
-implementation.
+For the [connector checks](../MODULE.md#smoke-test), use a full checkout
+of the repository.
 
 ## Local State
 
