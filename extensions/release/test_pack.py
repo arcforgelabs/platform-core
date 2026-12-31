@@ -5,6 +5,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 import pack
+import confirm
+import urllib.error
 
 
 class Updates(unittest.TestCase):
@@ -15,6 +17,25 @@ class Updates(unittest.TestCase):
         for source in (workflow, Path(pack.__file__).read_text()):
             self.assertNotIn("--owner", source)
             self.assertNotIn("--manual-override-reason", source)
+
+    def test_confirm_public_release(self):
+        workflow = (pack.ROOT / ".github/workflows/clawhub.yml").read_text()
+        self.assertNotIn("--wait", workflow)
+        self.assertIn("extensions/release/confirm.py", workflow)
+        url = "https://clawhub.ai/api/v1/packages/%40arcforgelabs%2Fmodel-notes/versions/1.2.3"
+        proof = dict(sourceRepo=pack.REPO, sourceCommit="commit", sourcePath="extensions/model-instructions")
+        release = dict(version="1.2.3", artifact=dict(sha256="hash"), verification=proof)
+        for sha, commit in (("hash", "commit"), ("other", "commit"), ("hash", "other")):
+            response = io.StringIO(json.dumps(dict(version=release)))
+            response.geturl = lambda: url
+            pending = urllib.error.HTTPError(url, 404, "pending", {}, None)
+            with patch("urllib.request.urlopen", side_effect=[pending, response]), patch("time.sleep"):
+                args = ("model-instructions", "1.2.3", sha, commit)
+                if "other" in args:
+                    with self.assertRaises(ValueError):
+                        confirm.confirm(*args)
+                else:
+                    confirm.confirm(*args)
 
     def test_active_release_choices(self):
         active = {"fergus", "hubspot", "local-browser", "maintenance", "model-instructions", "xero"}

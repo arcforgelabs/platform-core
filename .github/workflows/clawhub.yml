@@ -104,7 +104,7 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: ${{ runner.temp }}/pack/*.tgz
-      - name: Publish this ClawPack and wait for ClawHub checks
+      - name: Submit this ClawPack once
         env:
           PLUGIN: ${{ inputs.plugin }}
           NOTES: ${{ inputs.changelog }}
@@ -114,4 +114,10 @@ jobs:
           extensions/release/node_modules/.bin/clawhub package publish "$RUNNER_TEMP"/pack/*.tgz \
             --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
             --source-ref "$GITHUB_REF" --source-path "extensions/$PLUGIN" --changelog "$NOTES" \
-            --wait --wait-timeout 1800 --json
+            --json
+      - name: Confirm the public ClawHub archive and source
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+          VERSION: ${{ needs.pack.outputs.version }}
+          EXPECTED: ${{ needs.pack.outputs.sha }}
+        run: python3 extensions/release/confirm.py "$PLUGIN" "$VERSION" "$EXPECTED" "$GITHUB_SHA"
