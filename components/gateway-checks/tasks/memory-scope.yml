@@ -1,0 +1,56 @@
+---
+# Stock 2026.10.10 memory catch-up fully restores cold transcripts.
+# Mirror its personal recall default; explicit per-agent values inherit global.
+# The memory scope is a safe default on a customer box (box settings,
+# defaults/main.yml): the owner may choose otherwise and take the risk, so the
+# role notes it and carries on. Internal boxes keep it fixed and refuse.
+- name: Read the memory scope
+  vars:
+    cold_enabled: >-
+      {{ openclaw_gateway_memory_scope_config.get('session', {}).get('maintenance', {}).get('coldStorage', {}).get('enabled', false) | bool }}
+    remember_default: >-
+      {{ openclaw_gateway_memory_scope_config.get('session', {}).get('dmScope', 'main') == 'main'
+         and (openclaw_gateway_memory_scope_config.get('bindings', [])
+              | map(attribute='session', default={}) | selectattr('dmScope', 'defined') | list | length) == 0 }}
+    global_remember: >-
+      {{ openclaw_gateway_memory_scope_config.get('memory', {}).get('search', {}).get('rememberAcrossConversations', remember_default) }}
+    source_owners: >-
+      {{ [openclaw_gateway_memory_scope_config]
+         + (openclaw_gateway_memory_scope_config.get('agents', {}).get('entries', {})
+            | dict2items | map(attribute='value') | list) }}
+  ansible.builtin.set_fact:
+    openclaw_gateway_memory_scope_open: >-
+      {{ cold_enabled | bool and (source_owners
+         | selectattr('memory', 'defined') | map(attribute='memory') | list
+         | map(attribute='search', default={}) | list
+         | selectattr('sources', 'defined') | map(attribute='sources') | flatten
+         | select('equalto', 'sessions') | list | length > 0
+         or global_remember | bool
+         or source_owners | map(attribute='memory', default={}) | map(attribute='search', default={})
+            | selectattr('rememberAcrossConversations', 'defined')
+            | selectattr('rememberAcrossConversations') | list | length > 0) }}
+  # Owners can contain unrelated SecretRefs or credentials. Never print them.
+  no_log: true
+
+- name: Reject a retired agents.list roster
+  ansible.builtin.assert:
+    that: "'list' not in openclaw_gateway_memory_scope_config.get('agents', {})"
+    fail_msg: Migrate retired agents.list rosters before applying the recommended setup.
+    quiet: true
+
+- name: Reject session memory with transcript cold storage
+  ansible.builtin.assert:
+    that: not (openclaw_gateway_memory_scope_open | bool)
+    fail_msg: >-
+      Refusing transcript indexing with cold storage; use saved notes with cross-conversation recall off.
+    quiet: true
+  when: openclaw_gateway_profile | default('customer') != 'customer'
+
+- name: Note the box's own memory scope
+  ansible.builtin.debug:
+    msg: >-
+      Note: this box indexes transcripts or recalls across conversations with cold
+      storage on. The recommended setup is saved notes only; the owner chose this.
+  when:
+    - openclaw_gateway_profile | default('customer') == 'customer'
+    - openclaw_gateway_memory_scope_open | bool

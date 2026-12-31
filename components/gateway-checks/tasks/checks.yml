@@ -1,0 +1,15 @@
+---
+- name: Read the saved config for memory scope acceptance
+  ansible.builtin.slurp:
+    src: "{{ openclaw_gateway_home }}/.openclaw/openclaw.json"
+  become: true
+  become_user: "{{ openclaw_gateway_user }}"
+  register: openclaw_gateway_memory_scope_raw
+  no_log: true
+  tags: [checks, memory-scope]
+
+- name: Check saved memory scope before other acceptance probes
+  ansible.builtin.import_tasks: memory-scope.yml
+  vars:
+    openclaw_gateway_memory_scope_config: "{{ openclaw_gateway_memory_scope_raw.content | b64decode | from_json }}"
+  tags: [checks, memory-scope]
